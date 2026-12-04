@@ -391,6 +391,18 @@ img { max-width: 100%; display: block; }
   align-self: flex-start;
 }
 
+/* Status tag variants (mirrors FOT tool-tag-wip pattern) */
+.tag-wip { color: var(--color-warning); background: #D977061A; }
+.tag-tested { color: var(--color-success); background: #16A34A1A; }
+.chip .tag { margin-left: auto; align-self: center; flex-shrink: 0; }
+
+/* Small muted note under a heading */
+.note-sm {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-4);
+}
+
 /* Compact card grid (data sources, providers) */
 .chips {
   display: grid;
