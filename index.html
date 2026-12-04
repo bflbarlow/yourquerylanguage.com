@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Talk to your database in plain English. YourQL is a 100% free, offline desktop app for Windows & macOS. No account required, no web server, no cloud tracking." />
+  <title>YourQL — Talk to your database in plain English</title>
+  <meta name="description" content="YourQL is a free, open-source desktop app that turns plain-English questions into real SQL against your databases, using the AI model you choose. Everything runs locally.">
   <meta property="og:title" content="YourQL - Offline Desktop Text-to-SQL Companion" />
   <meta property="og:description" content="Query your SQL database locally with AI. No signup, no web server, no subscription." />
   <meta property="og:type" content="website" />
@@ -32,354 +33,265 @@
         ]
       }
   </script>
-  <title>YourQL</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      color: #222;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-      background-color: #f8fafc;
-      position: relative;
-      overflow-x: hidden;
-    }
-
-    /* Animated gradient layer */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: -30%; /* Extra margin so rotated corners don't clip */
-      z-index: -1;
-      pointer-events: none;
-      background: 
-        radial-gradient(ellipse at 20% 20%, #dbeafe 0%, transparent 55%),
-        radial-gradient(ellipse at 80% 80%, #f5f5f4 0%, transparent 55%),
-        #f8fafc;
-      animation: floatBackground 12s ease-in-out infinite alternate;
-      will-change: transform;
-    }
-
-    @keyframes floatBackground {
-      0% {
-        transform: translate(0, 0) rotate(0deg) scale(1);
-      }
-      50% {
-        transform: translate(6%, 5%) rotate(8deg) scale(1.08);
-      }
-      100% {
-        transform: translate(-5%, -4%) rotate(-6deg) scale(0.95);
-      }
-    }
-
-    .container { max-width: 640px; margin: 0 auto; padding: 0 28px; }
-
-    /* ── Hero ── */
-    .hero {
-      padding: 100px 0 100px;
-      text-align: center;
-    }
-
-    h1 {
-      font-size: 3rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-
-    h2 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-
-    h3 {
-      font-size: 1.1rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 2;
-      text-align: center;
-    }
-
-    .hero p {
-      margin-top: 20px;
-      font-size: 1.15rem;
-      color: #666;
-      max-width: 560px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    .hero .note {
-      margin-top: 14px;
-      font-size: 0.85rem;
-      color: #aaa;
-    }
-
-    .hero .note a { color: #888; }
-
-    /* ── Sections ── */
-    .section {
-      padding: 120px 0;
-      border-top: 1px solid #eee;
-    }
-
-    .section h2 {
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: #444;
-      margin-bottom: 28px;
-    }
-
-    .section p {
-      font-size: 1rem;
-      color: #555;
-      line-height: 1.7;
-    }
-
-    /* ── Capabilities list ── */
-    .caps {
-      list-style: none;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px 32px;
-    }
-
-    .caps li {
-      font-size: 0.95rem;
-      color: #555;
-      padding-left: 14px;
-      border-left: 2px solid #ddd;
-    }
-
-    /* ── Provider cards ── */
-    .providers {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1px;
-      background: #eee;
-      border: 1px solid #eee;
-      border-radius: 6px;
-      overflow: hidden;
-    }
-
-    .provider {
-      background: #fff;
-      padding: 28px 24px;
-    }
-
-    .provider h3 {
-      font-size: 0.95rem;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .provider p {
-      font-size: 0.85rem;
-      color: #777;
-    }
-
-    /* ── Steps ── */
-    .steps {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-top: 20px;
-    }
-
-    .steps .step {
-      font-size: 0.9rem;
-      color: #555;
-      padding: 8px 16px;
-      background: #f6f6f6;
-      border-radius: 5px;
-      white-space: nowrap;
-    }
-
-    .steps .arrow { color: #ccc; font-size: 0.9rem; }
-
-    /* ── Getting started ── */
-    .code-block {
-      margin-top: 16px;
-      background: #f6f6f6;
-      border: 1px solid #eee;
-      border-radius: 6px;
-      padding: 18px 24px;
-      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-      font-size: 0.85rem;
-      color: #444;
-      line-height: 1.8;
-    }
-
-    /* ── Screenshots ── */
-    .screenshots {
-      margin-top: 64px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-    }
-
-    .screenshots img {
-      width: 100%;
-      border-radius: 6px;
-      border: 1px solid #eee;
-      transition: opacity 0.2s;
-    }
-
-    .screenshots img:hover {
-      opacity: 0.85;
-    }
-
-    /* ── Footer ── */
-    footer {
-      padding: 64px 0;
-      text-align: center;
-      color: #bbb;
-      font-size: 0.8rem;
-      border-top: 1px solid #eee;
-    }
-
-    footer a { color: #888; text-decoration: none; }
-    footer a:hover { color: #555; }
-
-    /* ── Lightbox ── */
-    .lightbox {
-      position: fixed;
-      inset: 0;
-      background: rgba(255,255,255,0.95);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s;
-      cursor: zoom-out;
-    }
-
-    .lightbox.active {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .lightbox img {
-      max-width: 90vw;
-      max-height: 90vh;
-      border-radius: 6px;
-      box-shadow: 0 2px 24px rgba(0,0,0,0.08);
-    }
-  </style>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <!-- No-flash theme detection (Style Guide §10.1) -->
+  <script>
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
 </head>
 <body>
+  <a href="#main" class="skip-link">Skip to main content</a>
 
-  <div class="hero container">
-    <h1>YourQL</h1>
-    <h2><em>Your data. Your questions. Your answers.</em></h2>
-    <p>Chat with your data.<br>A free, simple, and open source AI data harness desktop application that connects you and large language models to your data.</p>
-    <br>
-    <p class="note">Work in progress &mdash; <a href="https://github.com/bflbarlow/YourQL">github.com/bflbarlow/YourQL</a></p>
-
-    <div class="screenshots">
-      <img src="images/screenshot-1.png" alt="YourQL screenshot" loading="lazy">
-      <img src="images/screenshot-2.png" alt="YourQL screenshot" loading="lazy">
-      <img src="images/screenshot-3.png" alt="YourQL screenshot" loading="lazy">
-      <img src="images/screenshot-4.png" alt="YourQL screenshot" loading="lazy">
-      <img src="images/screenshot-5.png" alt="YourQL screenshot" loading="lazy">
-      <img src="images/screenshot-6.png" alt="YourQL screenshot" loading="lazy">
-    </div>
-  </div>
-
-  <div class="section container">
-
-    <h3><em>- No Logging In</em></h3>
-    <h3><em>- No Signing Up</em></h3>
-    <h3><em>- Free</em></h3>
-    <h3><em>- Simple</em></h3>
-    <h3><em>- Local</em></h3>
-
-  </div>
-
-  <div class="section container">
-    <h2>How it works</h2>
-    <p>
-      You start a discussion, ask a question in plain English, and the
-      Discussion Engine takes over. It reads your database schema, sends
-      it to the LLM along with your question, executes the SQL that comes
-      back, and shows you the results — all within a chat interface.
-    </p>
-    <div class="steps">
-      <span class="step">Question</span>
-      <span class="arrow">→</span>
-      <span class="step">LLM</span>
-      <span class="arrow">→</span>
-      <span class="step">SQL</span>
-      <span class="arrow">→</span>
-      <span class="step">Results</span>
-    </div>
-  </div>
-
-  <div class="section container">
-    <h2>What it can do</h2>
-    <ul class="caps">
-      <li>Natural language to SQL via any supported LLM</li>
-      <li>Schema introspection — tables, columns, indexes, foreign keys</li>
-      <li>Exploration mode — the LLM can run intermediate queries for context</li>
-      <li>Read-only safety on all exploration queries</li>
-      <li>Self-correction — SQL errors are fed back to the LLM</li>
-      <li>Persistent conversations and full message history</li>
-    </ul>
-  </div>
-
-  <div class="section container">
-    <h2>LLM providers</h2>
-    <div class="providers">
-      <div class="provider">
-        <h3>OpenAI</h3>
-        <p>GPT-4 and other OpenAI models</p>
+  <div class="container">
+    <header class="site-header">
+      <div class="header-bar">
+        <a class="logo-text" href="index.html">Your<span>QL</span></a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
       </div>
-      <div class="provider">
-        <h3>Anthropic</h3>
-        <p>Claude models</p>
-      </div>
-      <div class="provider">
-        <h3>Ollama</h3>
-        <p>Local, self-hosted models</p>
-      </div>
-      <div class="provider">
-        <h3>Local / Custom</h3>
-        <p>Any local model path or endpoint</p>
-      </div>
-    </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <h1>Talk to your database in plain English.</h1>
+        <p class="tagline">Your data. Your questions. Your answers.</p>
+        <p class="lede">YourQL is a free, open-source desktop application that turns the way you ask questions into accurate, safe SQL — using the AI model you choose. Everything runs on your machine.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/bflbarlow/YourQL/releases">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            Download
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/bflbarlow/YourQL">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+            View on GitHub
+          </a>
+        </div>
+        <p class="note">Work in progress &mdash; <a href="https://github.com/bflbarlow/YourQL">github.com/bflbarlow/YourQL</a></p>
+      </section>
+
+      <section class="section" aria-labelledby="screens-heading">
+        <h2 id="screens-heading">A look at YourQL</h2>
+        <div class="gallery">
+          <figure><img src="images/screenshot-1.png" alt="YourQL discussions list" loading="lazy"></figure>
+          <figure><img src="images/screenshot-2.png" alt="YourQL conversation view with results table" loading="lazy"></figure>
+          <figure><img src="images/screenshot-3.png" alt="YourQL LLM provider settings" loading="lazy"></figure>
+          <figure><img src="images/screenshot-4.png" alt="YourQL data source settings" loading="lazy"></figure>
+          <figure><img src="images/screenshot-5.png" alt="YourQL discussion settings" loading="lazy"></figure>
+          <figure><img src="images/screenshot-6.png" alt="YourQL chart visualization" loading="lazy"></figure>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="how-heading">
+        <h2 id="how-heading">How it works</h2>
+        <p class="section-intro">You start a discussion and ask a question. YourQL reads your schema, sends it to your model along with your question, runs the SQL that comes back, and shows you the answer. If a query fails, the error goes back to the model for a fix.</p>
+        <div class="steps">
+          <span class="step">Question</span>
+          <span class="step-arrow" aria-hidden="true">&rarr;</span>
+          <span class="step">Schema</span>
+          <span class="step-arrow" aria-hidden="true">&rarr;</span>
+          <span class="step">LLM</span>
+          <span class="step-arrow" aria-hidden="true">&rarr;</span>
+          <span class="step">SQL</span>
+          <span class="step-arrow" aria-hidden="true">&rarr;</span>
+          <span class="step">Results</span>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="features-heading">
+        <h2 id="features-heading">What it can do</h2>
+        <div class="cards">
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></div>
+            <h3>Ask in plain English</h3>
+            <p>Ask "How many orders shipped last month?" and get an answer backed by a real query against your database.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"></path></svg></div>
+            <h3>Use your own AI model</h3>
+            <p>Bring OpenAI, Anthropic Claude, Ollama, or any OpenAI-compatible endpoint. Your keys, your choice of model.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></div>
+            <h3>Explore data safely</h3>
+            <p>Read-only exploration queries let the model understand your data first, bounded by strict, moderate, or relaxed safety modes.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><rect x="7" y="12" width="3" height="6" rx="0.5"></rect><rect x="12" y="8" width="3" height="10" rx="0.5"></rect><rect x="17" y="5" width="3" height="13" rx="0.5"></rect></svg></div>
+            <h3>Visualize results</h3>
+            <p>Bar, line, pie, scatter, and more, generated automatically when a chart suits the data better than a table.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="21" y1="6" x2="3" y2="6"></line><line x1="15" y1="12" x2="3" y2="12"></line><line x1="17" y1="18" x2="3" y2="18"></line></svg></div>
+            <h3>Summaries you can read</h3>
+            <p>Long tables of numbers are summarized into plain English, with the model's reasoning streamed live instead of a spinner.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg></div>
+            <h3>Define reusable Skills</h3>
+            <p>Write Markdown snippets with domain knowledge and business rules, then switch them on per conversation.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></div>
+            <h3>Keep everything organized</h3>
+            <p>Tag, search, pin, archive, and export discussions. Set a custom system prompt or business rules per database.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></div>
+            <h3>Fine-tune the model</h3>
+            <p>Advanced users can edit the exact prompts, tool descriptions, and safety messages the model receives.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="conn-heading">
+        <h2 id="conn-heading">Supported connections</h2>
+        <h3>AI providers</h3>
+        <div class="chips" style="margin-bottom: var(--space-6);">
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18"></path></svg><span>OpenAI<span class="chip-sub">GPT-4 and compatible APIs</span></span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 5v8l-8 5-8-5V8z"></path></svg><span>Anthropic<span class="chip-sub">Claude models</span></span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg><span>Ollama<span class="chip-sub">Local, self-hosted models</span></span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6-6-6"></path><path d="M12 19h8"></path></svg><span>Custom endpoint<span class="chip-sub">Any OpenAI-compatible API</span></span></div>
+        </div>
+
+        <h3>Data sources</h3>
+        <div class="chips">
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>MySQL</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>MariaDB</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>PostgreSQL</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>SQL Server</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>SQLite</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>Snowflake</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4.5 4.5 0 0 1 18 19z"></path></svg><span>BigQuery</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4.5 4.5 0 0 1 18 19z"></path></svg><span>Redshift</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg><span>CSV files</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M8 13h8M8 17h5"></path></svg><span>Excel (.xlsx)</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg><span>Google Sheets<span class="chip-sub">Read-only, OAuth</span></span></div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="private-heading">
+        <h2 id="private-heading">Private by design</h2>
+        <div class="why-grid">
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div>
+            <h3>Your data stays local</h3>
+            <p>Conversations, settings, and credentials live in a local SQLite database on your machine. Nothing is sent anywhere unless you configure a cloud model.</p>
+          </div>
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+            <h3>Read-only by design</h3>
+            <p>Only SELECT statements are allowed against your data sources. Write operations are unconditionally forbidden, and the app enforces it rather than relying on your database role.</p>
+          </div>
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg></div>
+            <h3>No telemetry</h3>
+            <p>No analytics, no tracking, no phoning home. YourQL talks only to the model endpoint and the databases you point it at.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="built-heading">
+        <h2 id="built-heading">Built with</h2>
+        <div class="chips">
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6-6-6"></path><path d="M12 19h8"></path></svg><span>Go</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect></svg><span>Wails v2</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18"></path></svg><span>Svelte 5</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path></svg><span>Chart.js 4</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path></svg><span>SQLite</span></div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="about-heading">
+        <h2 id="about-heading">About</h2>
+        <p class="section-intro">YourQL is built by <a class="link" href="https://benjaminbarlow.com">Benjamin Barlow</a> and released as open-source software. The code is public and available on <a class="link" href="https://github.com/bflbarlow/YourQL">GitHub</a>. Questions, ideas, and bug reports are welcome at <a class="link" href="mailto:yourquerylanguage@gmail.com">yourquerylanguage@gmail.com</a>.</p>
+      </section>
+
+      <section class="section" aria-labelledby="ai-heading">
+        <div class="callout">
+          <h2 id="ai-heading">AI Disclosure</h2>
+          <p>AI is used to support the development of YourQL. The default and priority approach is to use local models. All AI-generated output is curated, reviewed, and tested by Benjamin Barlow. The principles of this project &mdash; local-first, read-only, and no tracking &mdash; will never be compromised.</p>
+        </div>
+      </section>
+    </main>
   </div>
 
-  <div class="lightbox" id="lightbox">
-    <img src="" alt="Screenshot">
-  </div>
-
-  <script>
-    const lb = document.getElementById('lightbox');
-    document.querySelectorAll('.screenshots img').forEach(img => {
-      img.style.cursor = 'zoom-in';
-      img.addEventListener('click', () => {
-        lb.querySelector('img').src = img.src;
-        lb.classList.add('active');
-      });
-    });
-    lb.addEventListener('click', () => lb.classList.remove('active'));
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('active'); });
-  </script>
-
-  <footer>
+  <footer class="site-footer">
     <div class="container">
-      YourQL &mdash;
-      <a href="https://github.com/bflbarlow/YourQL">GitHub</a>
-      &nbsp;·&nbsp;
-      <a href="privacy.html">Privacy Policy</a>
-      &nbsp;·&nbsp;
-      <a href="terms.html">Terms of Service</a>
+      <p>
+        <a href="https://github.com/bflbarlow/YourQL">GitHub</a>
+        <span class="sep">&middot;</span>
+        <a href="https://github.com/bflbarlow/YourQL/releases">Releases</a>
+        <span class="sep">&middot;</span>
+        <a href="privacy.html">Privacy Policy</a>
+        <span class="sep">&middot;</span>
+        <a href="terms.html">Terms of Service</a>
+        <span class="sep">&middot;</span>
+        <a href="https://benjaminbarlow.com">benjaminbarlow.com</a>
+      </p>
+      <p>&copy; Benjamin Barlow</p>
     </div>
   </footer>
 
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot viewer">
+    <img src="" alt="">
+  </div>
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('theme-toggle');
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        if (toggle) {
+          toggle.setAttribute('aria-label',
+            theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+          toggle.innerHTML = theme === 'dark'
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
+      }
+
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+      }
+
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        if (!localStorage.getItem('theme')) {
+          applyTheme(e.matches ? 'dark' : 'light');
+        }
+      });
+
+      // Screenshot lightbox
+      var lb = document.getElementById('lightbox');
+      var lbImg = lb.querySelector('img');
+      document.querySelectorAll('.gallery figure').forEach(function (fig) {
+        fig.setAttribute('tabindex', '0');
+        fig.setAttribute('role', 'button');
+        function open() {
+          var img = fig.querySelector('img');
+          lbImg.src = img.src;
+          lbImg.alt = img.alt;
+          lb.classList.add('active');
+        }
+        fig.addEventListener('click', open);
+        fig.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+        });
+      });
+      function close() { lb.classList.remove('active'); }
+      lb.addEventListener('click', close);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    })();
+  </script>
 </body>
 </html>

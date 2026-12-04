@@ -1,139 +1,153 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Terms of Service — YourQL</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #fff;
-      color: #222;
-      line-height: 1.7;
-      -webkit-font-smoothing: antialiased;
-    }
-    .container { max-width: 680px; margin: 0 auto; padding: 0 28px; }
-    header {
-      padding: 64px 0 36px;
-      border-bottom: 1px solid #eee;
-      margin-bottom: 48px;
-    }
-    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
-    header p { font-size: 0.9rem; color: #999; margin-top: 6px; }
-    h2 {
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin: 40px 0 12px;
-      color: #333;
-    }
-    p, li { font-size: 0.95rem; color: #555; margin-bottom: 12px; }
-    ul { padding-left: 20px; margin-bottom: 16px; }
-    li { margin-bottom: 6px; }
-    a { color: #0066cc; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    footer {
-      margin-top: 64px;
-      padding: 40px 0;
-      border-top: 1px solid #eee;
-      text-align: center;
-      color: #bbb;
-      font-size: 0.8rem;
-    }
-    footer a { color: #888; }
-  </style>
+  <meta name="description" content="Terms of Service for YourQL, an open-source desktop application for querying databases in natural language.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <!-- No-flash theme detection (Style Guide §10.1) -->
+  <script>
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
 </head>
 <body>
+  <a href="#main" class="skip-link">Skip to main content</a>
 
-  <header>
-    <div class="container">
-      <h1>Terms of Service</h1>
-      <p>YourQL — Last updated July 20, 2026</p>
-    </div>
-  </header>
+  <div class="container container-narrow">
+    <header class="site-header">
+      <div class="header-bar">
+        <a class="logo-text" href="index.html">Your<span>QL</span></a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </header>
 
-  <div class="container">
+    <main id="main">
+      <div class="page-title">
+        <h1>Terms of Service</h1>
+        <p>YourQL &mdash; Last updated July 20, 2026</p>
+      </div>
 
-    <h2>1. Acceptance of terms</h2>
-    <p>
-      By using YourQL ("the Software"), you agree to these Terms of Service. If you
-      do not agree, do not use the Software. YourQL is provided as open-source
-      software.
-    </p>
+      <div class="prose">
+        <h2>1. Acceptance of terms</h2>
+        <p>
+          By using YourQL ("the Software"), you agree to these Terms of Service. If you
+          do not agree, do not use the Software. YourQL is provided as open-source
+          software.
+        </p>
 
-    <h2>2. Description of the Software</h2>
-    <p>
-      YourQL is a desktop application that connects to databases and Google Sheets,
-      allowing users to ask questions in natural language. The Software translates
-      questions to SQL, executes them against user-configured data sources, and returns
-      results.
-    </p>
+        <h2>2. Description of the Software</h2>
+        <p>
+          YourQL is a desktop application that connects to databases and Google Sheets,
+          allowing users to ask questions in natural language. The Software translates
+          questions to SQL, executes them against user-configured data sources, and returns
+          results.
+        </p>
 
-    <h2>3. Your responsibilities</h2>
-    <ul>
-      <li><strong>Database access:</strong> You are responsible for ensuring you have
-          the right to access and query the databases and Google Sheets you connect
-          to the Software.</li>
-      <li><strong>LLM providers:</strong> When you configure the Software to use
-          third-party LLM providers (OpenAI, Anthropic, etc.), you are responsible
-          for complying with those providers' terms of service. Data you send to
-          these providers is governed by their respective privacy policies.</li>
-      <li><strong>Query safety:</strong> The Software can execute arbitrary SQL
-          against your connected data sources. You are responsible for ensuring
-          queries are safe and for any consequences of queries executed.</li>
-      <li><strong>API keys and credentials:</strong> You are responsible for
-          securing your own API keys, database credentials, and OAuth tokens.</li>
-    </ul>
+        <h2>3. Your responsibilities</h2>
+        <ul>
+          <li><strong>Database access:</strong> You are responsible for ensuring you have
+              the right to access and query the databases and Google Sheets you connect
+              to the Software.</li>
+          <li><strong>LLM providers:</strong> When you configure the Software to use
+              third-party LLM providers (OpenAI, Anthropic, etc.), you are responsible
+              for complying with those providers' terms of service. Data you send to
+              these providers is governed by their respective privacy policies.</li>
+          <li><strong>Query safety:</strong> The Software can execute arbitrary SQL
+              against your connected data sources. You are responsible for ensuring
+              queries are safe and for any consequences of queries executed.</li>
+          <li><strong>API keys and credentials:</strong> You are responsible for
+              securing your own API keys, database credentials, and OAuth tokens.</li>
+        </ul>
 
-    <h2>4. Google Sheets integration</h2>
-    <p>
-      When you connect a Google account, the Software requests read-only access
-      to Google Sheets (<code>spreadsheets.readonly</code>). The Software uses this
-      access solely to read spreadsheet data for querying. You may revoke access
-      at any time via your Google Account settings or through the Software's interface.
-    </p>
+        <h2>4. Google Sheets integration</h2>
+        <p>
+          When you connect a Google account, the Software requests read-only access
+          to Google Sheets (<code>spreadsheets.readonly</code>). The Software uses this
+          access solely to read spreadsheet data for querying. You may revoke access
+          at any time via your Google Account settings or through the Software's interface.
+        </p>
 
-    <h2>5. No warranty</h2>
-    <p>
-      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-      IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-      FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-      AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-      LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-      OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-      SOFTWARE.
-    </p>
+        <h2>5. No warranty</h2>
+        <p>
+          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+          SOFTWARE.
+        </p>
 
-    <h2>6. Limitation of liability</h2>
-    <p>
-      To the fullest extent permitted by law, the authors and contributors of YourQL
-      shall not be liable for any indirect, incidental, special, consequential, or
-      punitive damages, including but not limited to loss of data, business
-      interruption, or financial loss arising from your use of the Software.
-    </p>
+        <h2>6. Limitation of liability</h2>
+        <p>
+          To the fullest extent permitted by law, the authors and contributors of YourQL
+          shall not be liable for any indirect, incidental, special, consequential, or
+          punitive damages, including but not limited to loss of data, business
+          interruption, or financial loss arising from your use of the Software.
+        </p>
 
-    <h2>7. Changes to these terms</h2>
-    <p>
-      These terms may be updated from time to time. Material changes will be noted
-      in the Software's repository. Continued use of the Software after changes
-      constitutes acceptance of the updated terms.
-    </p>
+        <h2>7. Changes to these terms</h2>
+        <p>
+          These terms may be updated from time to time. Material changes will be noted
+          in the Software's repository. Continued use of the Software after changes
+          constitutes acceptance of the updated terms.
+        </p>
 
-    <h2>8. Contact</h2>
-    <p>
-      For questions about these terms, email
-      <a href="mailto:yourquerylanguage@gmail.com">yourquerylanguage@gmail.com</a>.
-    </p>
-
+        <h2>8. Contact</h2>
+        <p>
+          For questions about these terms, email
+          <a href="mailto:yourquerylanguage@gmail.com">yourquerylanguage@gmail.com</a>.
+        </p>
+      </div>
+    </main>
   </div>
 
-  <footer>
+  <footer class="site-footer">
     <div class="container">
-      <a href="index.html">YourQL</a> &nbsp;·&nbsp;
-      <a href="privacy.html">Privacy Policy</a> &nbsp;·&nbsp;
-      <a href="terms.html">Terms of Service</a>
+      <p>
+        <a href="index.html">YourQL</a>
+        <span class="sep">&middot;</span>
+        <a href="privacy.html">Privacy Policy</a>
+        <span class="sep">&middot;</span>
+        <a href="terms.html">Terms of Service</a>
+        <span class="sep">&middot;</span>
+        <a href="https://benjaminbarlow.com">benjaminbarlow.com</a>
+      </p>
     </div>
   </footer>
 
+  <script>
+    (function () {
+      var toggle = document.getElementById('theme-toggle');
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        if (toggle) {
+          toggle.setAttribute('aria-label',
+            theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+          toggle.innerHTML = theme === 'dark'
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
+      }
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+      }
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        if (!localStorage.getItem('theme')) { applyTheme(e.matches ? 'dark' : 'light'); }
+      });
+    })();
+  </script>
 </body>
 </html>
