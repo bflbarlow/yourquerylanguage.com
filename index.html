@@ -76,12 +76,12 @@
       <section class="section" aria-labelledby="screens-heading">
         <h2 id="screens-heading">A look at YourQL</h2>
         <div class="gallery">
-          <figure><img src="images/screenshot-1.png" alt="YourQL discussions list" loading="lazy"></figure>
-          <figure><img src="images/screenshot-2.png" alt="YourQL conversation view with results table" loading="lazy"></figure>
-          <figure><img src="images/screenshot-3.png" alt="YourQL LLM provider settings" loading="lazy"></figure>
-          <figure><img src="images/screenshot-4.png" alt="YourQL data source settings" loading="lazy"></figure>
-          <figure><img src="images/screenshot-5.png" alt="YourQL discussion settings" loading="lazy"></figure>
-          <figure><img src="images/screenshot-6.png" alt="YourQL chart visualization" loading="lazy"></figure>
+          <figure><img src="images/discussions-view.png" alt="YourQL discussion list" loading="lazy"></figure>
+          <figure><img src="images/dashboards-view.png" alt="YourQL dashboards list" loading="lazy"></figure>
+          <figure><img src="images/settings-llm-providers.png" alt="YourQL settings" loading="lazy"></figure>
+          <figure><img src="images/discussion-view.png" alt="YourQL discussion view with results table" loading="lazy"></figure>
+          <figure><img src="images/dashboard-revenue-overview.png" alt="YourQL revenue overview report" loading="lazy"></figure>
+          <figure><img src="images/dashboard-sales-rep-performance.png" alt="YourQL sales rep performance report" loading="lazy"></figure>
         </div>
       </section>
 
@@ -133,16 +133,6 @@
             <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg></div>
             <h3>Define reusable Skills</h3>
             <p>Write Markdown snippets with domain knowledge and business rules, then switch them on per conversation.</p>
-          </div>
-          <div class="card">
-            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></div>
-            <h3>Keep everything organized</h3>
-            <p>Tag, search, pin, archive, and export discussions. Set a custom system prompt or business rules per database.</p>
-          </div>
-          <div class="card">
-            <div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></div>
-            <h3>Fine-tune the model</h3>
-            <p>Advanced users can edit the exact prompts, tool descriptions, and safety messages the model receives.</p>
           </div>
         </div>
       </section>
@@ -273,23 +263,34 @@
       // Screenshot lightbox
       var lb = document.getElementById('lightbox');
       var lbImg = lb.querySelector('img');
-      document.querySelectorAll('.gallery figure').forEach(function (fig) {
+      var figures = Array.prototype.slice.call(document.querySelectorAll('.gallery figure'));
+      var currentIndex = -1;
+
+      function show(index) {
+        currentIndex = (index + figures.length) % figures.length;
+        var img = figures[currentIndex].querySelector('img');
+        lbImg.src = img.src;
+        lbImg.alt = img.alt;
+        lb.classList.add('active');
+      }
+
+      figures.forEach(function (fig, i) {
         fig.setAttribute('tabindex', '0');
         fig.setAttribute('role', 'button');
-        function open() {
-          var img = fig.querySelector('img');
-          lbImg.src = img.src;
-          lbImg.alt = img.alt;
-          lb.classList.add('active');
-        }
-        fig.addEventListener('click', open);
+        fig.addEventListener('click', function () { show(i); });
         fig.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(i); }
         });
       });
-      function close() { lb.classList.remove('active'); }
+
+      function close() { lb.classList.remove('active'); currentIndex = -1; }
       lb.addEventListener('click', close);
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+      document.addEventListener('keydown', function (e) {
+        if (!lb.classList.contains('active')) return;
+        if (e.key === 'Escape') close();
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); show(currentIndex + 1); }
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); show(currentIndex - 1); }
+      });
     })();
   </script>
 </body>
