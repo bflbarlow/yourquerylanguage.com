@@ -926,6 +926,11 @@ code {
 .page-walkthrough #walkthrough { padding-top: 0; }
 .page-walkthrough .stage-figure { margin-top: 0; }
 
+/* index.html — the walkthrough sits just below the hero, so trim the section's
+   top padding: the hero already provides the space above, and the figure keeps
+   a small margin so it doesn't crowd the buttons. */
+.page-home #walkthrough { padding-top: 0; }
+
 /* --------------------------------------------------------------------------
    13. Footer (Style Guide §9.4 — attribution on non-app pages)
    -------------------------------------------------------------------------- */
@@ -997,7 +1002,8 @@ code {
   place-items: center;
   min-height: clamp(72px, 10.5vw, 104px);
   margin-bottom: var(--space-4);
-  overflow: hidden;
+  /* No clipping: the titles fade in/out while sliding, so a hard
+     overflow edge would shear them off at the bottom mid-animation. */
   text-align: center;
 }
 .stage-desc-item {
@@ -1009,12 +1015,16 @@ code {
   color: var(--color-text);
   opacity: 0;
   transform: translateY(0.65em);
-  transition: opacity .45s ease, transform .45s cubic-bezier(.2, .7, .3, 1);
+  /* Outgoing title: fade out + down right away, and quickly, so it clears the
+     space before the next title arrives (the two never overlap). */
+  transition: opacity .22s ease, transform .22s cubic-bezier(.2, .7, .3, 1);
   will-change: opacity, transform;
 }
 .stage-desc-item.is-active {
   opacity: 1;
   transform: translateY(0);
+  /* Incoming title: hold until the outgoing one has fully left, then fade in + up. */
+  transition: opacity .45s ease .22s, transform .45s cubic-bezier(.2, .7, .3, 1) .22s;
 }
 /* Long titles are scaled down to stay on a single line. */
 .stage-desc-item.is-small {
@@ -1094,6 +1104,14 @@ code {
   border-color: var(--color-border);
   color: var(--color-text-muted);
   background: var(--color-bg-subtle);
+}
+
+/* On phones/tablets the caption stacks (label above the controls). Reserve two
+   lines for the chapter label so the controls keep a constant vertical position
+   whether the label wraps to one line or two. */
+@media (max-width: 740px) {
+  .player-caption { flex-direction: column; align-items: flex-start; }
+  .player-label { min-height: 3.2em; min-height: 2lh; }
 }
 
 /* --- Laptop chassis --- */
@@ -1183,6 +1201,12 @@ code {
 }
 .menubar-group { display: flex; align-items: center; gap: clamp(6px, 1.4vw, 16px); }
 .menubar-app { font-weight: 700; }
+/* Chapter 1: the macOS menu-bar app name tracks the frontmost app —
+   "Browser" from the moment the screen powers on until the YourQL app opens,
+   then "YourQL". (Defaulting to "Browser" avoids a flash of "YourQL".) */
+#stage1 .menubar-app [data-app-name="yourql"] { display: none; }
+#stage1.window-open .menubar-app [data-app-name="yourql"] { display: inline; }
+#stage1.window-open .menubar-app [data-app-name="browser"] { display: none; }
 @media (max-width: 520px) {
   .menubar-item { display: none; }
   .menubar-clock { display: inline; }
@@ -1360,23 +1384,6 @@ code {
   content: "";
 }
 
-.caret {
-  flex: 0 0 auto;
-  width: 1.5px;
-  height: 1.05em;
-  margin-right: 1px;
-  background: var(--color-accent);
-  opacity: 0;
-}
-.stage.focused .caret { opacity: 1; }
-.stage.focused:not(.state-enter) .caret {
-  animation: stage-caret 1.05s steps(1) infinite;
-}
-@keyframes stage-caret {
-  0%, 50% { opacity: 1; }
-  50.01%, 100% { opacity: 0; }
-}
-
 .ask-send {
   flex: 0 0 auto;
   font-size: clamp(4px, .95vw, 11px);
@@ -1508,7 +1515,7 @@ code {
 .browser-sub {
   font-size: clamp(6px, .95vw, 11px);
   color: var(--window-muted);
-  margin-top: -3.5%;
+  margin-top: 0.35em;
 }
 
 .download-btn {
@@ -1523,8 +1530,28 @@ code {
   transition: transform .12s ease, background .25s ease;
 }
 .download-btn.pressed { transform: scale(.95); }
+/* The action area swaps the button for the progress bar + status in place,
+   so the icon and title above never shift when the download starts. */
+.download-action {
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+.download-action > * { grid-area: 1 / 1; }
 .stage.downloading .download-btn,
-.stage.downloaded .download-btn { display: none; }
+.stage.downloaded .download-btn { visibility: hidden; }
+
+.download-state {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, .6vw, 7px);
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+.stage.downloading .download-state,
+.stage.downloaded .download-state { opacity: 1; }
 
 .download-progress {
   width: 66%;
@@ -1532,11 +1559,7 @@ code {
   border-radius: 999px;
   background: rgba(0, 0, 0, .1);
   overflow: hidden;
-  opacity: 0;
-  transition: opacity .25s ease;
 }
-.stage.downloading .download-progress,
-.stage.downloaded .download-progress { opacity: 1; }
 .download-fill {
   display: block;
   height: 100%;
@@ -1553,11 +1576,7 @@ code {
   font-size: clamp(6px, .9vw, 11px);
   font-weight: 600;
   color: var(--window-muted);
-  opacity: 0;
-  transition: opacity .25s ease;
 }
-.stage.downloading .download-status,
-.stage.downloaded .download-status { opacity: 1; }
 .status-done { display: none; }
 .stage.downloaded .status-downloading { display: none; }
 .stage.downloaded .status-done { display: inline; color: var(--color-success); }
@@ -1581,6 +1600,24 @@ code {
 .view { width: 100%; height: 100%; }
 /* The Discussions view mirrors Chapter 3: input anchored to the bottom. */
 .view-default { display: flex; flex-direction: column; min-height: 0; }
+/* First-launch empty state: no sidebar selection, prompt to connect in Settings. */
+.view-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(3px, 1vw, 8px);
+}
+.start-title {
+  font-size: clamp(9px, 1.5vw, 17px);
+  font-weight: 600;
+  color: var(--window-fg);
+}
+.start-sub {
+  font-size: clamp(6px, .95vw, 11px);
+  color: var(--window-muted);
+}
 .is-hidden { display: none !important; }
 
 .ask-placeholder {
@@ -1657,9 +1694,7 @@ code {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.input .caret { height: .95em; }
 .input.is-focused { border-color: var(--color-accent); box-shadow: 0 0 0 2px rgba(37, 99, 235, .15); }
-.input.is-focused .caret { opacity: 1; animation: stage-caret 1.05s steps(1) infinite; }
 
 .btn-save {
   align-self: flex-start;

@@ -42,7 +42,7 @@
     })();
   </script>
 </head>
-<body>
+<body class="page-home">
   <a href="#main" class="skip-link">Skip to main content</a>
 
   <div class="container">
@@ -59,22 +59,24 @@
       <section class="hero">
         <h1>Talk to your database in plain English.</h1>
         <p class="tagline">Your data. Your questions. Your answers.</p>
-        <p class="lede">YourQL is a free, open-source desktop application that turns the way you ask questions into accurate, safe SQL — using the AI model you choose.</p>
+        <p class="lede">YourQL is a free, open-source desktop application that turns the way you ask questions into safe SQL using the AI model and database you choose.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://github.com/bflbarlow/YourQL/releases">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            Download
+            Download Alpha Release
           </a>
           <a class="btn btn-secondary" href="https://github.com/bflbarlow/YourQL">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
             View on GitHub
           </a>
         </div>
-        <p class="note">Work in progress &mdash; <a href="https://github.com/bflbarlow/YourQL">github.com/bflbarlow/YourQL</a></p>
       </section>
 
+      <!-- "How it works" walkthrough animation — one mount + the shared widget -->
+      <div data-walkthrough></div>
+
       <section class="section" aria-labelledby="screens-heading">
-        <h2 id="screens-heading">A look at YourQL</h2>
+        <h2 id="screens-heading">A look at YourQL today</h2>
         <div class="gallery">
           <figure><img src="images/discussions-view.png" alt="YourQL discussion list" loading="lazy"></figure>
           <figure><img src="images/dashboards-view.png" alt="YourQL dashboards list" loading="lazy"></figure>
@@ -83,79 +85,6 @@
           <figure><img src="images/dashboard-revenue-overview.png" alt="YourQL revenue overview report" loading="lazy"></figure>
           <figure><img src="images/dashboard-sales-rep-performance.png" alt="YourQL sales rep performance report" loading="lazy"></figure>
         </div>
-      </section>
-
-      <section class="section" aria-labelledby="how-heading">
-        <h2 id="how-heading">How it works</h2>
-        <p class="section-intro">You start a discussion and ask a question. YourQL reads your schema, sends it to your model along with your question, runs the SQL that comes back, and shows you the answer. If a query fails, the error goes back to the model for a fix.</p>
-        <figure class="hiw">
-          <svg class="hw-svg" viewBox="0 0 640 360" role="img" aria-labelledby="hiw-title hiw-desc">
-            <title id="hiw-title">How YourQL works</title>
-            <desc id="hiw-desc">Three bubbles appear one after another on a laptop screen &mdash; a prompt, a database, and an AI model &mdash; then spin together and turn into a dashboard of charts.</desc>
-
-            <!-- Laptop base -->
-            <path class="hw-base" d="M24 324h592v6a18 18 0 0 1-18 18H42a18 18 0 0 1-18-18z"/>
-            <rect class="hw-notch" x="288" y="324" width="64" height="8" rx="4"/>
-
-            <!-- Screen -->
-            <rect class="hw-screen" x="76" y="24" width="488" height="300" rx="16"/>
-            <rect class="hw-display" x="92" y="40" width="456" height="268" rx="8"/>
-
-            <!-- Three bubbles that assemble, spin, merge at the centre -->
-            <g class="hw-spin">
-              <g class="hw-bubble hw-bubble-prompt">
-                <circle class="hw-bubble-bg" r="30"/>
-                <text class="hw-word" x="0" y="0" dy="0.35em" text-anchor="middle">Prompt</text>
-                <g class="hw-icon">
-                  <rect class="hw-ico" x="-12" y="-11" width="24" height="18" rx="5"/>
-                  <path class="hw-ico" d="M-6 7v5l6-5"/>
-                  <circle class="hw-dot" cx="-5" cy="-2" r="1.6"/>
-                  <circle class="hw-dot" cx="0" cy="-2" r="1.6"/>
-                  <circle class="hw-dot" cx="5" cy="-2" r="1.6"/>
-                </g>
-              </g>
-              <g class="hw-bubble hw-bubble-database">
-                <circle class="hw-bubble-bg" r="30"/>
-                <text class="hw-word" x="0" y="0" dy="0.35em" text-anchor="middle">Database</text>
-                <g class="hw-icon">
-                  <ellipse class="hw-ico" cx="0" cy="-7" rx="11" ry="4.5"/>
-                  <path class="hw-ico" d="M-11 -7v14a11 4.5 0 0 0 22 0v-14"/>
-                  <path class="hw-ico" d="M-11 0a11 4.5 0 0 0 22 0"/>
-                </g>
-              </g>
-              <g class="hw-bubble hw-bubble-model">
-                <circle class="hw-bubble-bg" r="30"/>
-                <text class="hw-word" x="0" y="0" dy="0.35em" text-anchor="middle">Model</text>
-                <g class="hw-icon">
-                  <path class="hw-spark" d="M0 -13C1.8 -5.5 5.5 -1.8 13 0 5.5 1.8 1.8 5.5 0 13 -1.8 5.5 -5.5 1.8 -13 0 -5.5 -1.8 -1.8 -5.5 0 -13Z"/>
-                </g>
-              </g>
-            </g>
-
-            <!-- Dashboard revealed at the end -->
-            <g class="hw-dash">
-              <rect class="hw-card" x="120" y="58" width="190" height="54" rx="10"/>
-              <rect class="hw-card" x="330" y="58" width="190" height="54" rx="10"/>
-              <rect class="hw-stat" x="136" y="74" width="64" height="11" rx="5.5"/>
-              <rect class="hw-stat hw-stat-alt" x="136" y="94" width="110" height="8" rx="4"/>
-              <rect class="hw-stat" x="346" y="74" width="52" height="11" rx="5.5"/>
-              <rect class="hw-stat hw-stat-alt" x="346" y="94" width="90" height="8" rx="4"/>
-              <line class="hw-axis" x1="120" y1="258" x2="520" y2="258"/>
-              <rect class="hw-bar" x="162" y="208" width="36" height="50" rx="4" style="animation-delay:0s"/>
-              <rect class="hw-bar hw-bar-alt" x="218" y="174" width="36" height="84" rx="4" style="animation-delay:.08s"/>
-              <rect class="hw-bar" x="274" y="192" width="36" height="66" rx="4" style="animation-delay:.16s"/>
-              <rect class="hw-bar hw-bar-alt" x="330" y="148" width="36" height="110" rx="4" style="animation-delay:.24s"/>
-              <rect class="hw-bar" x="386" y="180" width="36" height="78" rx="4" style="animation-delay:.32s"/>
-              <rect class="hw-bar hw-bar-alt" x="442" y="140" width="36" height="118" rx="4" style="animation-delay:.4s"/>
-              <path class="hw-trend" pathLength="1" d="M180 200L236 166L292 184L348 140L404 172L460 132"/>
-            </g>
-
-            <!-- Shockwave as the merged bubbles burst into the dashboard -->
-            <circle class="hw-burst" cx="320" cy="174" r="40"/>
-          </svg>
-          <figcaption class="hiw-caption">Your prompt, your database, and your model spin together &mdash; and out comes a dashboard.</figcaption>
-        </figure>
-        <p style="margin-top: var(--space-5); text-align: center;"><a class="link" href="how-it-works.html">See the full walkthrough &rarr;</a></p>
       </section>
 
       <section class="section" aria-labelledby="features-heading">
@@ -352,5 +281,8 @@
       });
     })();
   </script>
+
+  <!-- Walkthrough animation (markup + timeline): walkthrough.js -->
+  <script src="walkthrough.js"></script>
 </body>
 </html>
