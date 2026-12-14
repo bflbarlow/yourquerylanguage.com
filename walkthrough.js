@@ -415,7 +415,7 @@
             <div class="player-scene" data-chapter="5">
     <div class="stage" id="stage5">
                 <div class="stage-desc" data-desc aria-hidden="true">
-                  <span class="stage-desc-item" data-step="send">Send it to the Model</span>
+                  <span class="stage-desc-item" data-step="send">Send It to the Model</span>
                   <span class="stage-desc-item" data-step="return">Get SQL Back</span>
                 </div>
                 <div class="stage-canvas">
@@ -1132,6 +1132,7 @@
       var runToken = 0;
       var started = false;
       var isPaused = false;
+      var isFinished = false;   // true once the walkthrough has run to the end
 
       function updatePauseBtn() {
         if (!pauseBtn) { return; }
@@ -1174,13 +1175,29 @@
         updatePauseBtn();
       }
 
+      // Reflect the state in the controls: Last disables on the first chapter;
+      // once the walkthrough has run to the end, Pause greys out and Next turns
+      // into a "Restart" that replays from the beginning.
+      function syncControls() {
+        if (lastBtn) { lastBtn.disabled = currentIndex === 0; }
+        if (nextBtn) {
+          if (isFinished) {
+            nextBtn.textContent = 'Restart';
+            nextBtn.disabled = false;
+          } else {
+            nextBtn.textContent = 'Next';
+            nextBtn.disabled = currentIndex === CHAPTERS.length - 1;
+          }
+        }
+        if (pauseBtn) { pauseBtn.disabled = isFinished; }
+      }
+
       function showIndex(i) {
         for (var k = 0; k < playerScenes.length; k++) {
           playerScenes[k].classList.toggle('is-current', k === i);
         }
         if (playerLabel) { playerLabel.textContent = CHAPTERS[i].label; }
-        if (lastBtn) { lastBtn.disabled = i === 0; }
-        if (nextBtn) { nextBtn.disabled = i === CHAPTERS.length - 1; }
+        syncControls();
       }
 
       function playIndex(i) {
@@ -1188,6 +1205,7 @@
         if (i > CHAPTERS.length - 1) { i = CHAPTERS.length - 1; }
         clearPause();
         currentIndex = i;
+        isFinished = false;
         runToken++;
         var token = runToken;
         for (var k = 0; k < playerRunners.length; k++) { playerRunners[k].clear(); }
@@ -1195,8 +1213,12 @@
         var done = CHAPTERS[i].play(playerRunners[i]);   // resets and plays the chapter
         Promise.resolve(done).then(function () {
           if (token !== runToken) { return; }            // a control took over
+          if (i >= CHAPTERS.length - 1) {                // last chapter: finished
+            isFinished = true;
+            syncControls();
+            return;
+          }
           if (reduce) { return; }                        // reduced motion: stay put
-          if (i >= CHAPTERS.length - 1) { return; }      // last chapter: stop
           playerRunners[i].timer(function () {
             if (token === runToken) { playIndex(i + 1); }
           }, 0);
@@ -1205,7 +1227,9 @@
 
       if (lastBtn) { lastBtn.addEventListener('click', function () { playIndex(currentIndex - 1); }); }
       if (replayBtn) { replayBtn.addEventListener('click', function () { playIndex(currentIndex); }); }
-      if (nextBtn) { nextBtn.addEventListener('click', function () { playIndex(currentIndex + 1); }); }
+      if (nextBtn) { nextBtn.addEventListener('click', function () {
+        if (isFinished) { playIndex(0); } else { playIndex(currentIndex + 1); }
+      }); }
       if (pauseBtn) { pauseBtn.addEventListener('click', function () { setPaused(!isPaused); }); }
       updatePauseBtn();
 
