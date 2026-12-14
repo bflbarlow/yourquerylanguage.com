@@ -467,6 +467,234 @@ img { max-width: 100%; display: block; }
 }
 
 /* --------------------------------------------------------------------------
+   8b. How-it-works animation (bubbles spin into a dashboard)
+   -------------------------------------------------------------------------- */
+
+.hiw {
+  margin: var(--space-6) auto 0;
+  max-width: 640px;
+}
+
+.hw-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hiw-caption {
+  margin-top: var(--space-3);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.hw-base,
+.hw-screen {
+  fill: var(--color-bg-subtle);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.hw-notch { fill: var(--color-border); }
+
+.hw-display {
+  fill: var(--color-bg);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+/* --- Bubbles: appear in sequence, spin, then dissolve --- */
+
+.hw-spin {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  /* Gentle ease-in-out: builds speed slowly, eases off, no overshoot */
+  animation: hw-spin 6s cubic-bezier(.42, 0, .58, 1) infinite;
+}
+
+@keyframes hw-spin {
+  0%, 30%   { transform: translate(320px, 174px) rotate(0deg) translate(-320px, -174px); }
+  50%, 100% { transform: translate(320px, 174px) rotate(360deg) translate(-320px, -174px); }
+}
+
+.hw-bubble {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.hw-bubble-prompt   { animation: hw-bub-prompt 6s ease-in-out infinite; }
+.hw-bubble-database { animation: hw-bub-database 6s ease-in-out infinite; }
+.hw-bubble-model    { animation: hw-bub-model 6s ease-in-out infinite; }
+
+@keyframes hw-bub-prompt {
+  0%       { transform: translate(320px, 86px) scale(0); opacity: 0; }
+  4%       { transform: translate(320px, 86px) scale(1.45); opacity: 1; }
+  6%, 24%  { transform: translate(320px, 86px) scale(1.3); opacity: 1; }
+  30%, 38% { transform: translate(320px, 86px) scale(1); opacity: 1; }
+  48%      { transform: translate(320px, 174px) scale(.08); opacity: 1; }
+  50%      { transform: translate(320px, 174px) scale(0); opacity: 0; }
+  100%     { transform: translate(320px, 174px) scale(0); opacity: 0; }
+}
+
+@keyframes hw-bub-database {
+  0%, 5%   { transform: translate(244px, 218px) scale(0); opacity: 0; }
+  9%       { transform: translate(244px, 218px) scale(1.45); opacity: 1; }
+  11%, 24% { transform: translate(244px, 218px) scale(1.3); opacity: 1; }
+  30%, 38% { transform: translate(244px, 218px) scale(1); opacity: 1; }
+  48%      { transform: translate(320px, 174px) scale(.08); opacity: 1; }
+  50%      { transform: translate(320px, 174px) scale(0); opacity: 0; }
+  100%     { transform: translate(320px, 174px) scale(0); opacity: 0; }
+}
+
+@keyframes hw-bub-model {
+  0%, 10%  { transform: translate(396px, 218px) scale(0); opacity: 0; }
+  14%      { transform: translate(396px, 218px) scale(1.45); opacity: 1; }
+  16%, 24% { transform: translate(396px, 218px) scale(1.3); opacity: 1; }
+  30%, 38% { transform: translate(396px, 218px) scale(1); opacity: 1; }
+  48%      { transform: translate(320px, 174px) scale(.08); opacity: 1; }
+  50%      { transform: translate(320px, 174px) scale(0); opacity: 0; }
+  100%     { transform: translate(320px, 174px) scale(0); opacity: 0; }
+}
+
+/* Words show first, then collapse into the icons before the spin */
+
+.hw-word {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hw-word-out 6s ease-in-out infinite;
+}
+
+@keyframes hw-word-out {
+  0%, 24%  { transform: scale(1); opacity: 1; }
+  30%      { transform: scale(0); opacity: 0; }
+  100%     { transform: scale(0); opacity: 0; }
+}
+
+.hw-icon {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hw-icon-in 6s ease-in-out infinite;
+}
+
+@keyframes hw-icon-in {
+  0%, 26%  { transform: scale(0); opacity: 0; }
+  30%      { transform: scale(1.12); opacity: 1; }
+  34%, 100%{ transform: scale(1); opacity: 1; }
+}
+
+.hw-bubble-bg { fill: var(--color-accent); }
+
+.hw-ico {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hw-dot,
+.hw-spark { fill: #fff; }
+
+/* --- Shockwave + dashboard bursting out of the merged bubbles --- */
+
+.hw-burst {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hw-burst 6s ease-out infinite;
+}
+
+@keyframes hw-burst {
+  0%, 47%   { transform: scale(0); opacity: 0; }
+  50%       { transform: scale(.4); opacity: .85; }
+  64%, 100% { transform: scale(2.4); opacity: 0; }
+}
+
+.hw-dash {
+  transform-box: view-box;
+  transform-origin: 320px 174px;
+  animation: hw-pop 6s ease-out infinite;
+}
+
+@keyframes hw-pop {
+  0%, 48%  { transform: scale(0); opacity: 0; }
+  55%      { transform: scale(1.05); opacity: 1; }
+  60%, 95% { transform: scale(1); opacity: 1; }
+  100%     { transform: scale(1); opacity: 0; }
+}
+
+.hw-card {
+  fill: var(--color-bg-subtle);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.hw-stat { fill: var(--color-accent); }
+.hw-stat-alt { fill: var(--color-text-disabled); opacity: .5; }
+
+.hw-axis {
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.hw-bar {
+  fill: var(--color-accent);
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: hw-grow 6s ease-out infinite;
+}
+
+.hw-bar-alt { opacity: .55; }
+
+@keyframes hw-grow {
+  0%, 55%  { transform: scaleY(0); }
+  67%, 93% { transform: scaleY(1); }
+  100%     { transform: scaleY(0); }
+}
+
+.hw-trend {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: hw-draw 6s linear infinite;
+}
+
+@keyframes hw-draw {
+  0%, 58%  { stroke-dashoffset: 1; opacity: 0; }
+  62%      { opacity: 1; }
+  74%, 95% { stroke-dashoffset: 0; opacity: 1; }
+  100%     { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-spin,
+  .hw-bubble-prompt,
+  .hw-bubble-database,
+  .hw-bubble-model,
+  .hw-word,
+  .hw-icon,
+  .hw-burst,
+  .hw-dash,
+  .hw-bar,
+  .hw-trend {
+    animation: none;
+  }
+  .hw-spin,
+  .hw-burst { display: none; }
+  .hw-dash { opacity: 1; transform: none; }
+  .hw-trend { stroke-dashoffset: 0; opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
    9. Why grid
    -------------------------------------------------------------------------- */
 
