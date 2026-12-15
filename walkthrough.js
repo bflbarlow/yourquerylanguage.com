@@ -21,6 +21,7 @@
         <h2 id="walkthrough-heading" class="sr-only">Watch the full walkthrough, chapter by chapter</h2>
         <figure class="stage-figure player" aria-label="The full walkthrough, chapter by chapter: download and install the app, add a model and a data source, ask a question, fetch the database schema, send the context to a model, and run the SQL against the database.">
           <div class="player-stage" id="playerStage">
+            <div class="wt-welcome" data-welcome-overlay aria-hidden="true"><span data-welcome-text></span></div>
             <div class="player-scene is-current" data-chapter="1">
     <div class="stage" id="stage1">
                 <div class="stage-desc" data-desc aria-hidden="true">
@@ -624,8 +625,32 @@
     }
   }
 
+  // ---- Config ------------------------------------------------------------
+  // Optional, read from attributes on the [data-walkthrough] mount. With none
+  // present the walkthrough behaves exactly as before (all chapters, no intro),
+  // so the marketing pages are unaffected. The desktop app opts in, because a
+  // user who is already running the app doesn't need the Download/Install step.
+  //
+  //   data-skip-chapters="1"   drop chapter(s) entirely; the rest renumber
+  //   data-welcome="Welcome"   big centered word, holds 3s, fades to begin
+  //   data-fade-in-first       ease the opening chapter in (fade + a short hold)
+  function readConfig() {
+    var cfg = { skip: [], welcome: '', fadeInFirst: false };
+    var mount = document.querySelector('[data-walkthrough]');
+    if (mount) {
+      var raw = (mount.getAttribute('data-skip-chapters') || '').split(',');
+      for (var i = 0; i < raw.length; i++) {
+        var n = parseInt(raw[i], 10);
+        if (!isNaN(n)) { cfg.skip.push(n); }
+      }
+      cfg.welcome = mount.getAttribute('data-welcome') || '';
+      cfg.fadeInFirst = mount.hasAttribute('data-fade-in-first');
+    }
+    return cfg;
+  }
+
   // ---- Timeline ----------------------------------------------------------
-  function boot() {
+  function boot(cfg) {
 
       var reduce = window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -740,6 +765,29 @@
         s.classList.remove('no-anim');
       }
 
+      // Ease the current scene in from the background, then hold it still for a
+      // beat — so a chapter that opens the walkthrough doesn't snap on. The
+      // frame is already rendered (reset ran); hiding it in this same turn means
+      // the very first paint is blank, then it transitions in.
+      function leadIn(r, fadeMs, holdMs) {
+        var scene = r.stage.parentNode;
+        if (!scene) { return r.wait(fadeMs + holdMs); }
+        scene.style.transition = 'none';
+        scene.style.opacity = '0';
+        void scene.offsetWidth;                       // commit hidden, pre-paint
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () {
+            scene.style.transition = 'opacity ' + fadeMs + 'ms ease';
+            scene.style.opacity = '1';                // fade in
+            window.setTimeout(function () {
+              scene.style.transition = '';
+              scene.style.opacity = '';
+              r.wait(holdMs).then(resolve);           // hold a beat (pausable)
+            }, fadeMs);
+          });
+        });
+      }
+
       // ---------- Chapter 1: download and install ----------
       // Cursor hand-offs: each chapter's cursor starts where the previous chapter stopped.
       var handoffCursor = 'translate(0px,0px)';     // Chapter 1 -> Chapter 2
@@ -846,6 +894,9 @@
         }
 
         return (async function () {
+          // Inside the app this chapter opens the walkthrough (Download/Install
+          // was dropped): ease it in, then hold a beat before it starts.
+          if (cfg.fadeInFirst) { await leadIn(r, 1200, 500); }
           // The app is already open on the Discussions view (carry-over from Chapter 1)
           // The cursor is already visible at Chapter 1's end position.
           setDesc(r, 'model');                         // "Add a Model" fades in + up
@@ -1109,21 +1160,47 @@
         })();
       }
 
-      // ---------- Player: all six chapters as one continuous walkthrough ----------
-      var CHAPTERS = [
-        { play: playChapter1, label: 'Chapter 1 \u2014 Download, install, and run YourQL locally' },
-        { play: playChapter2, label: 'Chapter 2 \u2014 Connect a model and a data source' },
-        { play: playChapter3, label: 'Chapter 3 \u2014 Ask your first question' },
-        { play: playChapter4, label: 'Chapter 4 \u2014 Fetch the schema and bundle it with your question' },
-        { play: playChapter5, label: 'Chapter 5 \u2014 Send it to the model and get SQL back' },
-        { play: playChapter6, label: 'Chapter 6 \u2014 Run the SQL and get your answer' }
+      // ---------- Player: the chapters as one continuous walkthrough ----------
+      // Chapters are numbered by their *visible* order, so dropping one (e.g.
+      // Download/Install inside the app) renumbers the rest automatically.
+      var CHAPTER_DEFS = [
+        { n: 1, play: playChapter1, title: 'Download, install, and run YourQL locally' },
+        { n: 2, play: playChapter2, title: 'Connect a model and a data source' },
+        { n: 3, play: playChapter3, title: 'Ask your first question' },
+        { n: 4, play: playChapter4, title: 'Fetch the schema and bundle it with your question' },
+        { n: 5, play: playChapter5, title: 'Send it to the model and get SQL back' },
+        { n: 6, play: playChapter6, title: 'Run the SQL and get your answer' }
       ];
 
-      var playerScenes = Array.prototype.slice.call(document.querySelectorAll('.player-scene'));
+      var allScenes = Array.prototype.slice.call(document.querySelectorAll('.player-scene'));
+      var sceneByNumber = {};
+      allScenes.forEach(function (el) {
+        sceneByNumber[parseInt(el.getAttribute('data-chapter'), 10)] = el;
+      });
+
+      var activeDefs = CHAPTER_DEFS.filter(function (d) {
+        return cfg.skip.indexOf(d.n) < 0;
+      });
+
+      // Remove skipped scenes from the DOM so they never render or take space.
+      allScenes.forEach(function (el) {
+        if (cfg.skip.indexOf(parseInt(el.getAttribute('data-chapter'), 10)) >= 0 && el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
+      });
+
+      var CHAPTERS = activeDefs.map(function (d, idx) {
+        return { play: d.play, label: 'Chapter ' + (idx + 1) + ' \u2014 ' + d.title };
+      });
+
+      var playerScenes = activeDefs.map(function (d) { return sceneByNumber[d.n]; });
       var playerLabel = document.getElementById('playerLabel');
       var playerRunners = playerScenes.map(function (scene) {
         return makeRunner(scene.querySelector('.stage'));
       });
+      // Seed the caption with the first visible chapter (correct even before the
+      // player starts, and while any welcome pre-roll is on screen).
+      if (playerLabel && CHAPTERS.length) { playerLabel.textContent = CHAPTERS[0].label; }
       var lastBtn = document.getElementById('playerLast');
       var replayBtn = document.getElementById('playerReplay');
       var nextBtn = document.getElementById('playerNext');
@@ -1201,6 +1278,7 @@
       }
 
       function playIndex(i) {
+        if (!CHAPTERS.length) { return; }
         if (i < 0) { i = 0; }
         if (i > CHAPTERS.length - 1) { i = CHAPTERS.length - 1; }
         clearPause();
@@ -1234,10 +1312,28 @@
       updatePauseBtn();
 
       var playerStage = document.getElementById('playerStage');
+
+      // Optional intro: a big centered word that holds for 3s, then fades
+      // away to reveal the first chapter. Only when the mount asks for it.
+      function runWelcome(done) {
+        var overlay = document.querySelector('[data-welcome-overlay]');
+        if (!cfg.welcome || !overlay) { done(); return; }
+        var textEl = overlay.querySelector('[data-welcome-text]');
+        if (textEl) { textEl.textContent = cfg.welcome; }
+        // Hold a blank beat, then the word fades in and holds.
+        window.setTimeout(function () {
+          overlay.classList.add('is-shown');           // fades in + holds
+          window.setTimeout(function () {
+            overlay.classList.remove('is-shown');      // fades out (CSS transition)
+            window.setTimeout(done, 900);              // let the fade finish first
+          }, 3000);
+        }, 500);
+      }
+
       var playerStart = function () {
         if (started) { return; }
         started = true;
-        playIndex(0);
+        runWelcome(function () { playIndex(0); });
       };
       if (playerStage && 'IntersectionObserver' in window) {
         var pio = new IntersectionObserver(function (entries) {
@@ -1254,8 +1350,9 @@
   // Render the markup first, then wire up the timeline. Runs once the DOM is
   // ready so the include works at the end of <body> or earlier with `defer`.
   function start() {
+    var cfg = readConfig();
     render();
-    boot();
+    boot(cfg);
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);
