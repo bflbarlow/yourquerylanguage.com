@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Introduction — YourQL (internal)</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="../styles.css?v=20261214">
+  <link rel="stylesheet" href="intro.css?v=20261215">
+  <script>
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+</head>
+<body class="page-walkthrough">
+  <div class="container">
+    <header class="site-header">
+      <div class="header-bar">
+        <a class="logo-text" href="../index.html">Your<span>QL</span></a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <h1>Introduction video</h1>
+      <p class="section-intro">Brand-new intro animation, scaffolded in <code>intro.js</code> + <code>intro.css</code>. Press play to run the timeline.</p>
+
+      <!-- Mount point: intro.js renders the intro stage here and runs the timeline -->
+      <div data-intro></div>
+
+      <section class="anim-demo" aria-labelledby="demo-controls">
+        <h2 id="demo-controls">Timeline</h2>
+        <p>The intro plays automatically on load and loops. Use the controls under the stage to pause, step between scenes, or restart while iterating.</p>
+      </section>
+
+      <!-- Draft narration script for the intro video. Edit freely; one block per chapter. -->
+      <section class="anim-demo" aria-labelledby="demo-script">
+        <h2 id="demo-script">Script</h2>
+        <p>A laid-back voiceover, one line per chapter. Timings are targets, not final.</p>
+
+        <div class="intro-script">
+          <article class="intro-script-chapter">
+            <h3>Chapter 1 &mdash; Logo reveal <span class="intro-script-time">0:00&ndash;0:04</span></h3>
+            <p class="intro-script-visual"><strong>Visual:</strong> &ldquo;YourQL&rdquo; blurs into focus against a clean background.</p>
+            <p class="intro-script-vo"><strong>VO:</strong> &ldquo;Introducing YourQL &mdash; a brand new, local AI data harness application.&rdquo;</p>
+          </article>
+
+          <article class="intro-script-chapter">
+            <h3>Chapter 2 &mdash; Connect a model <span class="intro-script-time">0:04&ndash;0:08</span></h3>
+            <p class="intro-script-visual"><strong>Visual:</strong> A model node lights up and links into the app.</p>
+            <p class="intro-script-vo"><strong>VO:</strong> &ldquo;Connect a model.&rdquo;</p>
+          </article>
+
+          <article class="intro-script-chapter">
+            <h3>Chapter 3 &mdash; Connect data <span class="intro-script-time">0:08&ndash;0:12</span></h3>
+            <p class="intro-script-visual"><strong>Visual:</strong> A database node connects alongside the model.</p>
+            <p class="intro-script-vo"><strong>VO:</strong> &ldquo;Connect data.&rdquo;</p>
+          </article>
+
+          <article class="intro-script-chapter">
+            <h3>Chapter 4 &mdash; Ask a question <span class="intro-script-time">0:12&ndash;0:16</span></h3>
+            <p class="intro-script-visual"><strong>Visual:</strong> A question is typed into the app.</p>
+            <p class="intro-script-vo"><strong>VO:</strong> &ldquo;Ask a question.&rdquo;</p>
+          </article>
+
+          <article class="intro-script-chapter">
+            <h3>Chapter 5 &mdash; Query it <span class="intro-script-time">0:16&ndash;0:22</span></h3>
+            <p class="intro-script-visual"><strong>Visual:</strong> A plain-English question types out; results assemble.</p>
+            <p class="intro-script-vo"><strong>VO:</strong> &ldquo;Query it in your language.&rdquo;</p>
+          </article>
+
+          <article class="intro-script-chapter">
+            <h3>Chapter 6 &mdash; End card <span class="intro-script-time">0:22&ndash;0:28</span></h3>
+            <p class="intro-script-visual"><strong>Visual:</strong> Logo and tagline settle on screen.</p>
+            <p class="intro-script-vo"><strong>VO:</strong> &ldquo;Your Query Language. YourQL.&rdquo;</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container"><p>&copy; Benjamin Barlow</p></div>
+    </footer>
+  </div>
+
+  <script src="intro.js?v=20261215"></script>
+  <script>
+    (function () {
+      var toggle = document.getElementById('theme-toggle');
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        if (toggle) {
+          toggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+          toggle.innerHTML = theme === 'dark'
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
+      }
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        });
+      }
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        if (!localStorage.getItem('theme')) { applyTheme(e.matches ? 'dark' : 'light'); }
+      });
+    })();
+  </script>
+</body>
+</html>

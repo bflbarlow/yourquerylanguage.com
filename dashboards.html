@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboards built with YourQL — YourQL</title>
+  <meta name="description" content="A directory of example dashboards built with YourQL. Explore how plain-English questions become charts, tables, and KPIs.">
+  <meta property="og:title" content="Dashboards built with YourQL" />
+  <meta property="og:description" content="A directory of example dashboards built with YourQL — charts, tables, and KPIs generated from plain-English questions." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://yourquerylanguage.com/dashboards.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css?v=20261217">
+  <!-- No-flash theme detection (Style Guide §10.1) -->
+  <script>
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+</head>
+<body class="page-dashboards">
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <div class="container">
+    <header class="site-header">
+      <div class="header-bar">
+        <a class="logo-text" href="index.html">Your<span>QL</span></a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="page-title">
+        <h1>Dashboards built with YourQL</h1>
+        <p>These dashboards were assembled in YourQL from plain-English questions.</p>
+      </div>
+
+      <section class="section" aria-labelledby="grid-heading" style="padding-top: 0;">
+        <h2 id="grid-heading" class="sr-only">Dashboard directory</h2>
+        <div class="dash-grid" id="dash-grid"></div>
+        <div class="dash-empty" id="dash-empty" hidden>
+          <p>No dashboards have been added yet.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        <a href="index.html">YourQL</a>
+        <span class="sep">&middot;</span>
+        <a href="dashboards.html">Dashboards</a>
+        <span class="sep">&middot;</span>
+        <a href="how-it-works.html">How it works</a>
+        <span class="sep">&middot;</span>
+        <a href="privacy.html">Privacy Policy</a>
+        <span class="sep">&middot;</span>
+        <a href="terms.html">Terms of Service</a>
+        <span class="sep">&middot;</span>
+        <a href="https://benjaminbarlow.com">benjaminbarlow.com</a>
+      </p>
+      <p>&copy; Benjamin Barlow</p>
+    </div>
+  </footer>
+
+  <script>
+    /* ------------------------------------------------------------------
+       Dashboard directory source of truth.
+
+       To add a dashboard: drop its HTML page in the dashboards/ folder and
+       add an entry below. `thumbnail` may be any image in the repo.
+       ------------------------------------------------------------------ */
+    var DASHBOARDS = [
+      {
+        title: "Drive 6 \u2014 CHI @ MIA: EP/WP Trajectory",
+        description: "An interactive NFL drive report: a play-by-play EP and win-probability trajectory, a \u201cMinard\u2019s March\u201d flow map, diverging per-play EPA, and a drive-volatility ranking.",
+        href: "dashboards/drive-6-chi-mia-ep-wp-trajectory.html",
+        thumbnail: "images/dashboard-drive-6-chi-mia.png"
+      }
+    ];
+
+    (function () {
+      // Theme toggle
+      var toggle = document.getElementById('theme-toggle');
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        if (toggle) {
+          toggle.setAttribute('aria-label',
+            theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+          toggle.innerHTML = theme === 'dark'
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
+      }
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+      }
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        if (!localStorage.getItem('theme')) { applyTheme(e.matches ? 'dark' : 'light'); }
+      });
+
+      // Render the directory
+      var grid = document.getElementById('dash-grid');
+      var empty = document.getElementById('dash-empty');
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      if (!DASHBOARDS.length) {
+        empty.hidden = false;
+        return;
+      }
+
+      DASHBOARDS.forEach(function (d) {
+        var card = document.createElement('a');
+        card.className = 'dash-card';
+        card.href = d.href;
+
+        var tags = (d.tags || []).map(function (t) {
+          return '<span class="tag">' + esc(t) + '</span>';
+        }).join('');
+        var meta = tags ? '<div class="dash-meta">' + tags + '</div>' : '';
+
+        card.innerHTML =
+          '<div class="dash-thumb"><img src="' + esc(d.thumbnail) + '" alt="' + esc(d.title) + ' dashboard" loading="lazy"></div>' +
+          '<div class="dash-body">' +
+            '<h3>' + esc(d.title) + '</h3>' +
+            '<p>' + esc(d.description) + '</p>' +
+            meta +
+          '</div>';
+
+        grid.appendChild(card);
+      });
+    })();
+  </script>
+</body>
+</html>

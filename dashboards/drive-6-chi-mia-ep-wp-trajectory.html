@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<script data-yourql-bridge="1">
+(function () {
+  var NONCE = "";
+  var data = null;
+  var resolveReady;
+  var readyPromise = new Promise(function (res) { resolveReady = res; });
+
+  var api = {
+    version: 1,
+    ready: readyPromise,
+    table: function (name) { return data && data.queries ? data.queries[name] : undefined; },
+    rows: function (name) { return data && data.queries && data.queries[name] ? data.queries[name].rows : []; },
+    column: function (name, col) {
+      if (!data || !data.queries || !data.queries[name]) return [];
+      var q = data.queries[name];
+      var i = q.index ? q.index[col] : undefined;
+      if (i === undefined) return [];
+      return q.rows.map(function (r) { return r[i]; });
+    },
+    // escapeHtml makes a value safe to inject via innerHTML. Pages SHOULD use
+    // this instead of hand-rolling an entity map: a hand-written map is a
+    // frequent source of "unexpected quote" JavaScript syntax errors.
+    escapeHtml: function (v) {
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+  };
+  window.YourQLVizPage = api;
+  // RBS runtime global: the same object under the standard name, so a
+  // portable bundle can read data via window.ReportBundle (report-payload/1).
+  window.ReportBundle = api;
+
+  var filterListeners = [];
+  function notifyFilters() {
+    var f = api.filters || {};
+    for (var i = 0; i < filterListeners.length; i++) {
+      try { filterListeners[i](f, api); } catch (e) {}
+    }
+    try { window.dispatchEvent(new CustomEvent("yourql:filters", { detail: f })); } catch (e) {}
+  }
+  // onFilters(fn) registers a client-side filter handler and (if data is
+  // already present) calls it immediately. This is how a report re-filters the
+  // already-fetched data without re-running SQL.
+  api.onFilters = function (fn) {
+    if (typeof fn !== "function") return;
+    filterListeners.push(fn);
+    if (data) { try { fn(api.filters || {}, api); } catch (e) {} }
+  };
+
+  function apply(payload) {
+    data = payload;
+    api.schema = payload.schema || "report-payload/1";
+    api.version = payload.version || 1;
+    // RBS/1 runtime surface (§6.2): name, bundle, and hash are the standard
+    // fields a portable bundle reads. YourQL also exposes page and
+    // bundle_hash; the standard fields fall back to them so old payloads and
+    // new ones both work.
+    api.page = payload.page;
+    api.name = payload.name || (payload.page && payload.page.name);
+    api.bundle = payload.bundle || api.name;
+    api.bundle_hash = payload.bundle_hash;
+    api.hash = payload.hash || payload.bundle_hash;
+    api.params = payload.params || {};
+    api.filters = payload.filters || {};
+    api.theme = payload.theme;
+    api.run = payload.run;
+    api.queries = payload.queries || {};
+    try {
+      if (payload.theme) document.documentElement.setAttribute("data-theme", payload.theme);
+    } catch (e) {}
+    if (resolveReady) { var r = resolveReady; resolveReady = null; r(api); }
+    try {
+      window.dispatchEvent(new CustomEvent("yourql:ready", { detail: api }));
+    } catch (e) {}
+    notifyFilters();
+  }
+  window.__yourqlApply = apply;
+
+  function post(msg) {
+    try { parent.postMessage(msg, "*"); } catch (e) {}
+  }
+
+  function biggestCanvas() {
+    var best = null, bestArea = 0;
+    var cs = document.querySelectorAll("canvas");
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      var area = (c.width || 0) * (c.height || 0);
+      if (area >= bestArea) { bestArea = area; best = c; }
+    }
+    return best;
+  }
+
+  // Best-effort raster capture: prefer the largest <canvas>, else serialize an
+  // <svg>. Returns a data URL via postMessage, or an error. This never gives
+  // the frame any capability it did not already have.
+  function capturePNG(id) {
+    try {
+      var canvas = biggestCanvas();
+      if (canvas && canvas.toDataURL) {
+        post({ nonce: NONCE, type: "yourql:png-response", id: id, dataUrl: canvas.toDataURL("image/png") });
+        return;
+      }
+      var svg = document.querySelector("svg");
+      if (svg) {
+        var xml = new XMLSerializer().serializeToString(svg);
+        var img = new Image();
+        img.onload = function () {
+          var w = svg.clientWidth || 800;
+          var h = svg.clientHeight || 600;
+          var c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          post({ nonce: NONCE, type: "yourql:png-response", id: id, dataUrl: c.toDataURL("image/png") });
+        };
+        img.onerror = function () { post({ nonce: NONCE, type: "yourql:png-response", id: id, error: "svg capture failed" }); };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+        return;
+      }
+      post({ nonce: NONCE, type: "yourql:png-response", id: id, error: "no canvas or svg found" });
+    } catch (e) {
+      post({ nonce: NONCE, type: "yourql:png-response", id: id, error: String(e) });
+    }
+  }
+
+  window.addEventListener("message", function (ev) {
+    var m = ev.data;
+    if (!m) return;
+    // Embedded mode bakes a per-render NONCE; require it. A hosted shell
+    // (RBS §6.2 fallback, data injected as an element) carries no nonce, so
+    // trust only the parent frame as the message source.
+    if (NONCE) { if (m.nonce !== NONCE) return; }
+    else if (ev.source !== window.parent) return;
+    if (m.type === "yourql:data") apply(m.payload);
+    else if (m.type === "yourql:filters") { api.filters = m.filters || {}; notifyFilters(); }
+    else if (m.type === "yourql:png-request") capturePNG(m.id);
+  });
+
+  function reportError(msg) {
+    try {
+      parent.postMessage({ nonce: NONCE, type: "yourql:iframe:error", message: String(msg) }, "*");
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (e) {
+    var m = e && (e.message || (e.error && e.error.message));
+    if (!m && e && e.error) { try { m = String(e.error); } catch (_) {} }
+    var loc = (e && e.filename) ? (" @ " + e.filename + ":" + e.lineno + ":" + e.colno) : "";
+    var stack = (e && e.error && e.error.stack) ? ("\n" + e.error.stack) : "";
+    reportError((m || "script error") + loc + stack);
+  });
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e && e.reason;
+    var rm = r && (r.message || r.stack) ? (r.message || r.stack) : String(r);
+    reportError("Unhandled rejection: " + rm);
+  });
+
+  // RBS §6.2 server-side fallback: a host MAY deliver the payload as a
+  // <script type="application/json" id="report-payload"> element instead of
+  // inlining or postMessaging it. A hosted shell has no other data source, so
+  // read the element if present. The element may be injected before or after
+  // this script, so try now and again on DOMContentLoaded.
+  var elementLoaded = false;
+  function loadReportPayloadElement() {
+    if (elementLoaded) return;
+    var el = null;
+    try { el = document.getElementById("report-payload"); } catch (e) {}
+    if (!el) return;
+    var txt = el.textContent || "";
+    if (!txt.replace(/\s/g, "")) return;
+    try { apply(JSON.parse(txt)); elementLoaded = true; }
+    catch (e) { reportError("report-payload parse failed: " + (e && e.message ? e.message : e)); }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", loadReportPayloadElement);
+  }
+  loadReportPayloadElement();
+
+  __yourqlApply({"schema":"report-payload/1","version":1,"bundle":"Drive 6 — CHI @ MIA: EP/WP Trajectory, Minard Flow Map \u0026 EPA Swing","name":"Drive 6 — CHI @ MIA: EP/WP Trajectory, Minard Flow Map \u0026 EPA Swing","hash":"rbs1:7e504994b2047d29e6f36c3c6a6f4da84850d0580588c983bf9f1ae558ecbb59","page":{"id":23,"name":"Drive 6 — CHI @ MIA: EP/WP Trajectory, Minard Flow Map \u0026 EPA Swing","description":"One-page drive report for Drive 6 of CHI @ MIA (Week 14) on a white background with a muted, low-saturation palette. A step-through transport (First / Prev / Next / Last, a scrub slider and arrow-key control) walks the drive play by play: past plays keep full color, the single current play is bold with a halo, a vertical guide and a highlight band, and future plays are muted to a very soft gray. EP / win-probability trajectory over play sequence with play-type markers, an always-on dual-axis EP+WP overlay in which both series follow the same past / current / future convention (past full color, current bold with a halo and label, future muted to soft gray), hover tooltips and collision-avoided callouts. A literal \"Minard's March\" flow map — a ribbon marching across the real field (MIA 0 to CHI 0) whose thickness is win probability or expected points, colored green when advancing and red when retreating, with an always-visible linked jagged pressure scale (yards to go) anchored to each snap's yard line. Near-zero special-teams plays (|EPA| \u003c 0.1) are muted to soft gray in the flow map, matching the diverging EPA chart. A diverging per-play EPA bar chart on a zero baseline plus a drive-volatility ranking table."},"bundle_hash":"sha256:436eb5401f47039791f303429927fb60301046464cdf7a6c58c43664a9ecf89a","params":{},"filters":{},"theme":"light","run":{"id":0,"started_at":"2026-12-17T17:24:24Z","duration_ms":19396,"row_count":49},"queries":{"drive_flow":{"columns":["play_id","play_type","down","ydstogo","yrdln","clock","qtr","ep","epa","wp","posteam","defteam","yards_gained","penalty","touchdown","extra_point_attempt","field_goal_attempt","punt_attempt","interception","fumble_lost","sack","play_desc"],"rows":[["1203","kickoff","","0","CHI 35","12:30","2","1.19578335367014","0.0431462793762978","0.194232881069183","MIA","CHI","0","0","0","0","0","0","0","0","0","8-C.Santos kicks 63 yards from CHI 35 to MIA 2. 88-J.Reagor to MIA 32 for 30 yards (31-D.Thieneman)."],["1233","run","1","10","MIA 32","12:24","2","1.23892963304644","-0.0536466463160532","0.194232881069183","MIA","CHI","4","0","0","0","0","0","0","0","0","(12:24) 30-K.Allen left guard to MIA 36 for 4 yards (91-J.Loving; 94-A.Booker)."],["1255","pass","2","6","MIA 36","11:46","2","1.18528298673039","-2.05120838133536","0.196641534566879","MIA","CHI","0","1","0","0","0","0","0","0","0","(11:46) 62-J.Kingston reported in as eligible. 14-K.McCord pass incomplete short left. PENALTY on MIA-14-K.McCord, Intentional Grounding, 19 yards, enforced at MIA 36."],["1291","pass","3","25","MIA 17","11:38","2","-0.86592539460498","2.10681630925837","0.155843436717987","MIA","CHI","0","1","0","0","0","0","0","0","0","(11:38) (Shotgun) 14-K.McCord pass incomplete deep left to 18-C.Bell (24-M.Muhammad). PENALTY on CHI-24-M.Muhammad, Taunting, 15 yards, enforced at MIA 17."],["1314","run","1","10","MIA 32","11:32","2","1.2408909146534","-0.829948140480798","0.194232881069183","MIA","CHI","-5","0","0","0","0","0","0","0","0","(11:32) (Shotgun) 18-C.Bell left end to MIA 27 for -5 yards (24-M.Muhammad)."],["1351","no_play","2","15","MIA 27","10:51","2","0.410942774172597","-0.309833103148576","0.171947315335274","MIA","CHI","0","1","0","0","0","0","0","0","0","(10:51) PENALTY on MIA-34-D.Herman, False Start, 5 yards, enforced at MIA 27 - No Play."],["1375","pass","2","20","MIA 22","10:33","2","0.101109671024021","-0.275389454117107","0.171730294823646","MIA","CHI","5","0","0","0","0","0","0","0","0","(10:33) (Shotgun) 14-K.McCord pass short right to 18-C.Bell to MIA 27 for 5 yards (98-M.Sweat)."],["1400","no_play","3","15","MIA 27","09:52","2","-0.174279783093086","1.43804564438511","0.156044140458107","MIA","CHI","0","1","0","0","0","0","0","0","0","(9:52) (Shotgun) 14-K.McCord sacked at MIA 15 for -12 yards (99-J.Simmons). PENALTY on CHI-6-K.Gordon, Defensive Holding, 5 yards, enforced at MIA 27 - No Play."],["1431","run","1","10","MIA 32","09:27","2","1.26376586129202","-0.361737934002452","0.171638488769531","MIA","CHI","0","0","0","0","0","0","0","0","0","(9:27) 30-K.Allen right guard to MIA 32 for no gain (97-J.Lynch)."],["1453","pass","2","10","MIA 32","08:48","2","0.902027927289566","0.917079464970128","0.162254989147186","MIA","CHI","11","0","0","0","0","0","0","0","0","(8:48) (Shotgun) 14-K.McCord pass short middle to 85-G.Dulcich to MIA 43 for 11 yards (31-D.Thieneman)."],["1478","pass","1","10","MIA 43","08:09","2","1.81910739225969","0.460470631809685","0.192068308591843","MIA","CHI","11","0","0","0","0","0","0","0","0","(8:09) (Shotgun) 14-K.McCord pass short right to 89-W.Kacmarek to CHI 46 for 11 yards (53-T.Edwards; 92-D.Hardy). Penalty on CHI-1-J.Johnson, Defensive Holding, declined."],["1514","pass","1","10","CHI 46","07:48","2","2.27957802406938","-0.346601586391625","0.194316118955612","MIA","CHI","0","0","0","0","0","0","0","0","0","(7:48) (Shotgun) 14-K.McCord pass incomplete short middle to 89-W.Kacmarek (99-J.Simmons)."],["1537","run","2","10","CHI 46","07:45","2","1.93297643767775","0.2396257515819","0.183968156576157","MIA","CHI","8","0","0","0","0","0","0","0","0","(7:45) (Shotgun) 30-K.Allen up the middle to CHI 38 for 8 yards (21-C.Lewis). CHI-21-C.Lewis was injured during the play."],["1559","run","3","2","CHI 38","07:12","2","2.17260218925965","0.562665233928457","0.185197606682777","MIA","CHI","3","0","0","0","0","0","0","0","0","(7:12) 62-J.Kingston reported in as eligible. 14-K.McCord up the middle to CHI 35 for 3 yards (97-J.Lynch)."],["1598","run","1","10","CHI 35","06:30","2","2.73526742318811","0.619138326448095","0.199649527668953","MIA","CHI","12","0","0","0","0","0","0","0","0","(6:30) 30-K.Allen left guard to CHI 23 for 12 yards (22-E.Hicks; 44-N.Sewell)."],["1620","run","1","10","CHI 23","05:51","2","3.3544057496362","0.294534392763659","0.235519915819168","MIA","CHI","6","0","0","0","0","0","0","0","0","(5:51) 30-K.Allen left guard to CHI 17 for 6 yards (44-N.Sewell; 53-T.Edwards)."],["1642","run","2","4","CHI 17","05:11","2","3.64894014239986","-0.289518746701625","0.236163750290871","MIA","CHI","2","0","0","0","0","0","0","0","0","(5:11) 5-J.Wright up the middle to CHI 15 for 2 yards (44-N.Sewell)."],["1664","pass","3","2","CHI 15","04:28","2","3.35942139569824","1.26625156297964","0.231651797890663","MIA","CHI","9","0","0","0","0","0","0","0","0","(4:28) (Shotgun) 62-J.Kingston reported in as eligible. 14-K.McCord pass short middle to 85-G.Dulcich to CHI 6 for 9 yards (44-N.Sewell)."],["1691","run","1","6","CHI 6","03:50","2","4.62567295867788","1.31399115618886","0.248245239257812","MIA","CHI","6","0","1","0","0","0","0","0","0","(3:50) (Shotgun) 5-J.Wright left end for 6 yards, TOUCHDOWN."],["1714","extra_point","","0","CHI 15","03:43","2","0.94934","0.04","0.295411682111025","MIA","CHI","0","0","0","1","0","0","0","0","0","38-D.Carlson extra point is GOOD, Center-46-T.Addington, Holder-31-J.Browning."]],"index":{"clock":5,"defteam":11,"down":2,"ep":7,"epa":8,"extra_point_attempt":15,"field_goal_attempt":16,"fumble_lost":19,"interception":18,"penalty":13,"play_desc":21,"play_id":0,"play_type":1,"posteam":10,"punt_attempt":17,"qtr":6,"sack":20,"touchdown":14,"wp":9,"yards_gained":12,"ydstogo":3,"yrdln":4},"row_count":20,"truncated":false},"drive_rank":{"columns":["drive","posteam","plays","min_ep","max_ep","ep_range","total_epa","scored_td"],"rows":[["6","MIA",20,"-0.174279783093086","4.62567295867788",4.799952741770966,4.783880761196605,"1"],["5","CHI",13,"0.94934","4.98524182642405",4.03590182642405,2.951072809182987,"1"],["2","MIA",12,"0.679050723270021","4.05868882478272",3.3796381015126995,0.5172859107394338,"0"],["21","MIA",7,"1.02626095476928","3.72389873802584",2.6976377832565603,1.101568640903084,"0"],["11","MIA",10,"0.94934","3.47885947264972",2.5295194726497203,4.403862568290919,"1"],["3","CHI",7,"0.562856015746277","3.00785500373365",2.444998987987373,4.674686118594118,"1"],["16","CHI",7,"-0.548169908570484","1.89261636534408",2.440786273914564,-1.906511221555356,"0"],["13","MIA",4,"0.394188442351818","2.79192384105066",2.397735398698842,-2.641369241082079,"0"],["14","CHI",7,"-0.0991957361806196","2.0332638902599",2.1324596264405193,-0.4719148818356831,"0"],["7","CHI",9,"0.521384959862154","2.65037826904907",2.128993309186916,1.1591269474153165,"0"],["15","MIA",11,"0.329424142981288","2.45351173791794",2.124087594936652,-1.889467110432649,"0"],["1","CHI",9,"0.884131936191056","2.96911578145561",2.0849838452645537,0.9918631812018958,"0"],["17","MIA",8,"0.178459051605649","2.20029480618253",2.0218357545768812,-2.569997668303451,"0"],["22","CHI",4,"","1.86685430036561",1.86685430036561,-0.7605781705930308,"0"],["19","MIA",6,"-0.522542554030255","1.31039912586199",1.832941679892245,-3.620705494870582,"0"],["18","CHI",7,"1.48757833916943","3.2367227805396",1.74914444137017,-0.028050809407516863,"0"],["9","MIA",5,"-0.282300495966623","1.43387614828721",1.7161766442538329,-2.975510923525707,"0"],["20","CHI",5,"0.912960450711894","2.45307382793375",1.5401133772218558,-3.4793347827030354,"0"],["8","",3,"0.725496021219551","2.10118261987175",1.3756865986521989,0,"0"],["8","MIA",7,"0.725496021219551","2.10118261987175",1.3756865986521989,1.971969102596381,"0"],["4","MIA",6,"-0.0265538831300987","1.213344940878",1.2398988240080986,-3.11259662515604,"0"],["10","CHI",5,"0.331514753622197","1.54163477523849",1.210120021616293,4.297049774325342,"1"],["","",2,"","0.884131936191056",0.884131936191056,0,""],["12","CHI",3,"0.663532281579395","1.08492643457266",0.4213941529932649,-3.679599042472329,"0"],["1","",1,"1.5728251794087","1.5728251794087",0,0,"0"],["19","",1,"-0.522542554030255","-0.522542554030255",0,0,"0"],["2","",1,"4.05868882478272","4.05868882478272",0,0,"0"],["20","",1,"1.62077194844211","1.62077194844211",0,0,"0"],["21","",1,"2.08116364164461","2.08116364164461",0,0,"0"]],"index":{"drive":0,"ep_range":5,"max_ep":4,"min_ep":3,"plays":2,"posteam":1,"scored_td":7,"total_epa":6},"row_count":29,"truncated":false}}});
+
+})();
+</script>
+
+
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive 6 — CHI @ MIA | EP / WP Trajectory, Minard Flow Map &amp; EPA Swing</title>
+<meta name="description" content="An interactive YourQL dashboard: Drive 6 of CHI @ MIA with an EP/win-probability trajectory, a Minard flow map, diverging per-play EPA, and a drive-volatility ranking.">
+<meta property="og:title" content="Drive 6 — CHI @ MIA: EP/WP Trajectory, Minard Flow Map & EPA Swing">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+  :root{
+    --bg:#ffffff; --panel:#fbfbfc; --panel2:#f4f5f7; --line:#e3e6ea;
+    --ink:#1f2933; --muted:#6b7684; --dim:#98a2ae;
+    --pos:#4a7c59; --pos-soft:#7ba888; --neg:#a8544f; --neg-soft:#c99a96;
+    --ep:#5b7fa6; --wp:#b08a4a; --accent:#6b6f9c;
+    --future:#e2e5e9; --future-ink:#c3c9d1;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:13px;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1500px;margin:0 auto;padding:18px 20px 40px}
+  header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;
+    border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+  h1{margin:0;font-size:19px;font-weight:650;letter-spacing:-.2px}
+  h1 span{color:var(--muted);font-weight:400}
+  .sub{color:var(--muted);font-size:12px;margin-top:3px}
+  .spacer{flex:1}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:7px 12px;min-width:92px}
+  .kpi .k{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim)}
+  .kpi .v{font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:1px}
+  .kpi .v.pos{color:var(--pos)} .kpi .v.neg{color:var(--neg)}
+
+  /* ---- step-through transport ---- */
+  .transport{position:sticky;top:0;z-index:60;background:rgba(255,255,255,.97);
+    border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px;
+    box-shadow:0 2px 10px rgba(31,41,51,.05);backdrop-filter:blur(6px)}
+  .trow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .tbtn{background:#ffffff;border:1px solid var(--line);border-radius:8px;color:var(--ink);
+    padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;letter-spacing:.2px;
+    display:inline-flex;align-items:center;gap:6px;transition:background .12s,border-color .12s}
+  .tbtn:hover{background:#f0f2f5;border-color:#c3c9d1}
+  .tbtn:disabled{opacity:.4;cursor:not-allowed}
+  .tbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tbtn.primary:hover{background:#5c6090}
+  .tbtn .glyph{font-size:14px;line-height:1}
+  .tcount{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted);
+    padding:0 4px;white-space:nowrap}
+  .tcount b{color:var(--ink);font-size:15px;font-weight:680}
+  .tprog{flex:1;min-width:180px;display:flex;align-items:center;gap:8px}
+  .tprog input[type=range]{flex:1;accent-color:var(--accent);height:20px;cursor:pointer}
+  .tplay{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:9px;
+    padding-top:9px;border-top:1px solid var(--line);min-height:52px}
+  .tplay .pid{font-weight:700;font-size:13px;letter-spacing:-.1px}
+  .tplay .sit{font-size:12px;color:var(--muted)}
+  /* fixed two-line height so the transport never bounces when the description wraps;
+     the text block is vertically centered inside that fixed box */
+  .tplay .dsc{flex:1;min-width:220px;height:33.4px;min-height:33.4px;max-height:33.4px;
+    overflow:hidden;display:flex;align-items:center}
+  .tplay .dsc .dsctxt{font-size:11.5px;color:#4b5563;line-height:1.45;
+    max-height:33.4px;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .tplay .stat{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
+    border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:#fff;white-space:nowrap}
+  .tplay .stat b{color:var(--ink)}
+  .tplay .stat.pos b{color:var(--pos)} .tplay .stat.neg b{color:var(--neg)}
+  .tstate{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim);
+    border:1px solid var(--line);border-radius:20px;padding:3px 10px;background:#fff;white-space:nowrap}
+  .tstate.cur{color:#fff;background:var(--accent);border-color:var(--accent)}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .card > .hd{display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+    padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  .card > .hd h2{margin:0;font-size:13.5px;font-weight:620;letter-spacing:-.1px}
+  .card > .hd .hint{color:var(--dim);font-size:11px}
+  .body{padding:12px 14px}
+  .ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .seg{display:inline-flex;background:#ffffff;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:var(--muted);padding:5px 11px;font-size:11.5px;
+    cursor:pointer;font-weight:560;letter-spacing:.2px}
+  .seg button:hover{color:var(--ink);background:#f0f2f5}
+  .seg button.on{background:var(--accent);color:#fff}
+  .chk{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:11.5px;
+    cursor:pointer;user-select:none;padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:#ffffff}
+  .chk input{accent-color:var(--accent);margin:0}
+  .chk.on{color:var(--ink);border-color:#c3c9d1}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .lg{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);
+    padding:3px 8px;border:1px solid var(--line);border-radius:20px;cursor:pointer;background:#ffffff;
+    transition:opacity .12s}
+  .lg .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .lg.off{opacity:.35;text-decoration:line-through}
+  .lg:hover{border-color:#c3c9d1}
+  .chartbox{position:relative;width:100%}
+  #traj{width:100%;height:430px;display:block}
+  #minard{width:100%;height:440px;display:block}
+  #epabars{width:100%;height:640px;display:block}
+  .tip{position:absolute;pointer-events:none;z-index:40;background:rgba(255,255,255,.98);
+    border:1px solid #d7dbe0;border-radius:8px;padding:9px 11px;max-width:390px;
+    box-shadow:0 8px 24px rgba(31,41,51,.14);font-size:11.5px;line-height:1.5;opacity:0;
+    transition:opacity .1s}
+  .tip .tt{font-weight:650;font-size:12px;margin-bottom:4px;color:#1f2933}
+  .tip .row{display:flex;gap:8px;justify-content:space-between}
+  .tip .row .l{color:var(--muted)} .tip .row .r{font-variant-numeric:tabular-nums;font-weight:560}
+  .tip .dsc{margin-top:6px;padding-top:6px;border-top:1px solid #e8ebee;color:#4b5563;font-size:11px}
+  .err{background:#fdf3f3;border:1px solid #e0b6b3;color:#8c3f3a;padding:12px 14px;
+    border-radius:8px;margin:10px 0;font-size:12.5px}
+  .note{color:var(--dim);font-size:11px;margin-top:8px;line-height:1.6}
+  .rank{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rank th{text-align:left;color:var(--dim);font-weight:560;font-size:10px;text-transform:uppercase;
+    letter-spacing:.5px;padding:5px 8px;border-bottom:1px solid var(--line)}
+  .rank td{padding:5px 8px;border-bottom:1px solid #eef0f3;font-variant-numeric:tabular-nums}
+  .rank tr.hi td{background:rgba(107,111,156,.10)}
+  .rank tr.hi td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+  .rank td.num{text-align:right}
+  .two{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+  @media(max-width:1050px){.two{grid-template-columns:1fr}}
+  .yq-backbar{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+  .yq-backbar a{color:var(--muted);text-decoration:none;font-size:12px;font-weight:560;
+    border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;display:inline-flex;align-items:center;gap:6px}
+  .yq-backbar a:hover{color:var(--ink);border-color:#c3c9d1;background:#f0f2f5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="yq-backbar"><a href="../dashboards.html">&larr; All dashboards</a></div>
+  <header class="top">
+    <div>
+      <h1>Drive 6 &mdash; CHI @ MIA <span>| Miami's March</span></h1>
+      <div class="sub" id="subline">Week 14 &middot; EP/WP trajectory, Minard flow map &amp; per-play EPA swing</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="kpis" id="kpis"></div>
+  </header>
+
+  <div id="errbox"></div>
+
+  <div class="transport" id="transport">
+    <div class="trow">
+      <button class="tbtn" id="btnFirst" title="First play"><span class="glyph">&#8676;</span>First</button>
+      <button class="tbtn primary" id="btnPrev" title="Previous play (←)"><span class="glyph">&#9664;</span>Prev</button>
+      <button class="tbtn primary" id="btnNext" title="Next play (→)">Next<span class="glyph">&#9654;</span></button>
+      <button class="tbtn" id="btnLast" title="Last play">Last<span class="glyph">&#8677;</span></button>
+      <div class="tprog">
+        <input type="range" id="scrub" min="1" max="20" value="1" step="1">
+      </div>
+      <div class="tcount">Play <b id="curNum">1</b> / <span id="totNum">20</span></div>
+      <span class="tstate cur" id="stateChip">Current</span>
+    </div>
+    <div class="tplay" id="tplay"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="hd">
+        <h2>EP / Win-Probability Trajectory</h2>
+        <div class="spacer"></div>
+        <div class="hint">EP (left axis) + Win Prob (right axis)</div>
+      </div>
+      <div class="body">
+        <div class="legend" id="legend"></div>
+        <div class="chartbox">
+          <canvas id="traj"></canvas>
+          <div class="tip" id="tipA"></div>
+        </div>
+        <div class="note">Step through the drive with the transport above. <b>Past plays</b> keep full color, the <b>current play</b> is bold with a halo and a vertical guide, and <b>future plays</b> are muted to soft gray. Both series are always drawn &mdash; solid = EP on the left axis, dashed amber = win probability on the right axis &mdash; and <b>both follow the same past / current / future convention</b>: past plays keep full color, the current play is bold with a halo and a label, and future plays are muted to soft gray. Click a play-type chip to mute it. Hover any point for play id, situation, clock, pre-play EP/WP and EPA.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd">
+        <h2>&ldquo;Minard&rsquo;s March&rdquo; Flow Map &mdash; Field Position &times; EP/WP</h2>
+        <div class="spacer"></div>
+        <div class="ctl">
+          <div class="seg" id="ribbonSeg">
+            <button data-r="wp" class="on">Ribbon = Win Prob</button>
+            <button data-r="ep">Ribbon = EP</button>
+          </div>
+          <label class="chk on" id="muteMinardLbl"><input type="checkbox" id="muteMinardChk" checked> Mute near-zero ST plays</label>
+        </div>
+      </div>
+      <div class="body">
+        <div class="chartbox">
+          <canvas id="minard"></canvas>
+          <div class="tip" id="tipC"></div>
+        </div>
+        <div class="note">The ribbon marches left&rarr;right across the literal field (MIA 0 &rarr; CHI 0). Its <b>thickness</b> is the resource (win probability or expected points). <b>Color</b> is direction: muted green when advancing, muted red when retreating. The jagged line below is the linked pressure scale (always shown) &mdash; yards-to-go anchored to the exact yard line of each snap. The current snap's band is drawn bold and opaque; future bands fade to soft gray. Near-zero special-teams plays (kickoff, extra point, punt, field goal with |EPA| &lt; 0.1) are muted to a soft gray &mdash; the same treatment as the diverging EPA chart &mdash; while the current play always stays bold.</div>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <div class="hd">
+          <h2>Diverging EPA per Play</h2>
+          <div class="spacer"></div>
+          <div class="ctl">
+            <label class="chk on" id="muteLbl"><input type="checkbox" id="muteChk" checked> Mute near-zero ST plays</label>
+          </div>
+        </div>
+        <div class="body">
+          <div class="chartbox">
+            <canvas id="epabars"></canvas>
+            <div class="tip" id="tipB"></div>
+          </div>
+          <div class="note">Bars run top&rarr;bottom in play sequence, anchored on the 0.0 baseline. Muted green = positive EPA, muted red = negative. The current play's bar is bold with a highlight band; future bars are soft gray.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="hd"><h2>Drive Volatility Ranking</h2><div class="spacer"></div>
+          <div class="hint">MAX(EP) &minus; MIN(EP) by drive</div></div>
+        <div class="body">
+          <table class="rank" id="rankTbl"></table>
+          <div class="note">Drive 6 owns the largest EP range in the game &mdash; the reason it is the featured drive.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var RB = window.ReportBundle || window.YourQLVizPage;
+  var esc = function(v){ return RB.escapeHtml(v == null ? "" : String(v)); };
+  var $ = function(id){ return document.getElementById(id); };
+
+  var TYPE_COLOR = {
+    pass:"#5b7fa6", run:"#4a7c59", no_play:"#a8544f",
+    kickoff:"#98a2ae", extra_point:"#b08a4a", punt:"#6b6f9c", field_goal:"#5f8f96"
+  };
+  var TYPE_LABEL = {
+    pass:"Pass", run:"Run", no_play:"Penalty / No Play",
+    kickoff:"Kickoff", extra_point:"Extra Point", punt:"Punt", field_goal:"Field Goal"
+  };
+  var TYPE_ORDER = ["pass","run","no_play","kickoff","extra_point","punt","field_goal"];
+
+  /* progression palette */
+  var FUTURE_FILL = "#e6e9ed";     /* very soft gray */
+  var FUTURE_LINE = "#eceff2";
+  var FUTURE_INK  = "#c3c9d1";
+  var CUR_RING    = "#6b6f9c";
+
+  function normType(t){
+    var s = (t == null ? "" : String(t)).toLowerCase().trim();
+    if (s === "pass" || s === "run" || s === "no_play" || s === "kickoff" || s === "extra_point") return s;
+    if (s === "punt") return "punt";
+    if (s === "field_goal" || s === "fg") return "field_goal";
+    return "no_play";
+  }
+  function num(v){ var n = Number(v); return isFinite(n) ? n : null; }
+  function fmt(v, d){ var n = num(v); return n == null ? "—" : n.toFixed(d == null ? 2 : d); }
+  function fmtSigned(v, d){ var n = num(v); if (n == null) return "—"; return (n > 0 ? "+" : "") + n.toFixed(d == null ? 2 : d); }
+  function pct(v, d){ var n = num(v); return n == null ? "—" : (n * 100).toFixed(d == null ? 1 : d) + "%"; }
+  function ord(n){ return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : n === 4 ? "4th" : (n + "th"); }
+
+  /* Parse "MIA 32" / "CHI 46" into an absolute 0..100 field coordinate.
+     MIA 0 = Miami's own goal line (left edge), CHI 0 = Chicago's goal line (right edge). */
+  function fieldX(yrdln, posteam){
+    if (!yrdln) return null;
+    var s = String(yrdln).trim().toUpperCase();
+    var m = s.match(/^([A-Z]{2,3})\s+(\d{1,2})$/);
+    if (!m) return null;
+    var team = m[1], yard = Number(m[2]);
+    if (!isFinite(yard)) return null;
+    var own = (team === String(posteam || "").toUpperCase());
+    return own ? yard : (100 - yard);
+  }
+
+  function showError(msg){
+    $("errbox").innerHTML = '<div class="err">' + esc(msg) + '</div>';
+  }
+
+  RB.ready.then(function(){
+    var q = RB.queries["drive_flow"];
+    if (!q || !q.rows || !q.rows.length){
+      showError("No plays returned for Drive 6 (2026_14_CHI_MIA). Check the game_id / drive filter.");
+      return;
+    }
+    var ix = q.index;
+    var plays = q.rows.map(function(r, i){
+      var posteam = r[ix["posteam"]];
+      var yrdln = r[ix["yrdln"]];
+      return {
+        seq: i + 1,
+        play_id: r[ix["play_id"]],
+        type: normType(r[ix["play_type"]]),
+        down: num(r[ix["down"]]),
+        ydstogo: num(r[ix["ydstogo"]]),
+        yrdln: yrdln,
+        fx: fieldX(yrdln, posteam),
+        clock: r[ix["clock"]],
+        qtr: num(r[ix["qtr"]]),
+        ep: num(r[ix["ep"]]),
+        epa: num(r[ix["epa"]]),
+        wp: num(r[ix["wp"]]),
+        posteam: posteam,
+        defteam: r[ix["defteam"]],
+        yards: num(r[ix["yards_gained"]]),
+        penalty: num(r[ix["penalty"]]) === 1,
+        td: num(r[ix["touchdown"]]) === 1,
+        desc: r[ix["play_desc"]]
+      };
+    });
+
+    var muted = {};
+    var dual = true;          /* EP + WP dual axis is always shown */
+    var ribbonMetric = "wp";
+    var pressureOn = true;    /* pressure scale is always shown */
+    var muteSTMinard = true;
+    var cur = 1;                       /* 1-based progression index */
+
+    /* ---------- KPIs ---------- */
+    var eps = plays.map(function(p){ return p.ep; }).filter(function(v){ return v != null; });
+    var minEp = Math.min.apply(null, eps), maxEp = Math.max.apply(null, eps);
+    var totEpa = plays.reduce(function(a, p){ return a + (p.epa || 0); }, 0);
+    var tdPlay = plays.filter(function(p){ return p.td; })[0];
+    var worst = plays.slice().sort(function(a,b){ return (a.epa||0) - (b.epa||0); })[0];
+    var best = plays.slice().sort(function(a,b){ return (b.epa||0) - (a.epa||0); })[0];
+    $("kpis").innerHTML = [
+      ["Plays", plays.length, ""],
+      ["EP range", minEp.toFixed(2) + " → " + maxEp.toFixed(2), ""],
+      ["EP swing", (maxEp - minEp).toFixed(2), "pos"],
+      ["Drive EPA", fmtSigned(totEpa), totEpa >= 0 ? "pos" : "neg"],
+      ["Worst play", fmtSigned(worst.epa) + " (#" + worst.play_id + ")", "neg"],
+      ["Best play", fmtSigned(best.epa) + " (#" + best.play_id + ")", "pos"],
+      ["Result", tdPlay ? "TD (#" + tdPlay.play_id + ")" : "No TD", "pos"]
+    ].map(function(k){
+      return '<div class="kpi"><div class="k">' + esc(k[0]) + '</div><div class="v ' + k[2] + '">' + esc(k[1]) + '</div></div>';
+    }).join("");
+
+    /* ---------- legend ---------- */
+    var present = TYPE_ORDER.filter(function(t){
+      return plays.some(function(p){ return p.type === t; });
+    });
+    $("legend").innerHTML = present.map(function(t){
+      return '<span class="lg" data-t="' + t + '"><span class="dot" style="background:' +
+        TYPE_COLOR[t] + '"></span>' + esc(TYPE_LABEL[t]) + '</span>';
+    }).join("");
+    Array.prototype.forEach.call($("legend").querySelectorAll(".lg"), function(el){
+      el.addEventListener("click", function(){
+        var t = el.getAttribute("data-t");
+        muted[t] = !muted[t];
+        el.classList.toggle("off", !!muted[t]);
+        drawTraj();
+      });
+    });
+
+    /* ---------- callouts ---------- */
+    var CALLOUTS = {
+      1255: { side: -1, text: "Intentional grounding — EP craters" },
+      1291: { side:  1, text: "3rd & 25 bailed out by taunting penalty" },
+      1400: { side:  1, text: "Sack wiped by defensive holding" },
+      1691: { side: -1, text: "J.Wright 6-yd TD run" }
+    };
+
+    /* ---------- canvas helpers ---------- */
+    function setup(cv){
+      var dpr = window.devicePixelRatio || 1;
+      var w = cv.clientWidth || 900, h = cv.clientHeight || 400;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      var c = cv.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, w, h);
+      return { c: c, w: w, h: h };
+    }
+    function niceTicks(lo, hi, n){
+      var span = hi - lo; if (span <= 0) span = 1;
+      var raw = span / n, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+      var norm = raw / mag, step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+      var out = [], v = Math.ceil(lo / step) * step;
+      for (; v <= hi + step * 1e-6; v += step) out.push(Math.round(v * 1e6) / 1e6);
+      return out;
+    }
+    function roundRect(c, x, y, w, h, r){
+      r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+    function tipShow(el, box, html, px, py){
+      el.innerHTML = html;
+      el.style.opacity = "1";
+      var tw = el.offsetWidth, th = el.offsetHeight;
+      var x = px + 16, y = py - th - 12;
+      if (x + tw > box.w - 6) x = px - tw - 16;
+      if (x < 6) x = 6;
+      if (y < 6) y = py + 18;
+      if (y + th > box.h - 6) y = box.h - th - 6;
+      el.style.left = x + "px"; el.style.top = y + "px";
+    }
+    function tipHide(el){ el.style.opacity = "0"; }
+
+    /* progression state helpers */
+    function phaseOf(seq){ return seq < cur ? "past" : (seq === cur ? "cur" : "future"); }
+    function isFuture(seq){ return seq > cur; }
+    function isCur(seq){ return seq === cur; }
+    function isSTType(p){
+      return p.type === "kickoff" || p.type === "extra_point" ||
+             p.type === "punt" || p.type === "field_goal";
+    }
+    function isNearZeroST(p){
+      var v = p.epa == null ? 0 : p.epa;
+      return isSTType(p) && Math.abs(v) < 0.1;
+    }
+
+    /* ---------- Chart A: trajectory ---------- */
+    var trajHit = [];
+    function drawTraj(){
+      var cv = $("traj"), s = setup(cv), c = s.c, W = s.w, H = s.h;
+      var padL = 54, padR = dual ? 62 : 22, padT = 34, padB = 46;
+      var iw = W - padL - padR, ih = H - padT - padB;
+      trajHit = [];
+
+      var vis = plays.filter(function(p){ return !muted[p.type]; });
+      if (!vis.length){
+        c.fillStyle = "#6b7684"; c.font = "13px sans-serif";
+        c.fillText("All play types are muted — click a legend chip to restore.", padL, padT + 20);
+        return;
+      }
+
+      var epVals = vis.map(function(p){ return p.ep; }).filter(function(v){ return v != null; });
+      var wpVals = vis.map(function(p){ return p.wp; }).filter(function(v){ return v != null; });
+      var epLo = Math.min.apply(null, epVals), epHi = Math.max.apply(null, epVals);
+      var pad = (epHi - epLo) * 0.16 || 0.5;
+      epLo -= pad; epHi += pad;
+      var wpLo = 0, wpHi = 1;
+      if (wpVals.length){
+        wpLo = Math.min.apply(null, wpVals); wpHi = Math.max.apply(null, wpVals);
+        var wpPad = (wpHi - wpLo) * 0.22 || 0.02;
+        wpLo = Math.max(0, wpLo - wpPad); wpHi = Math.min(1, wpHi + wpPad);
+      }
+
+      var n = plays.length;
+      var X = function(seq){ return padL + (n <= 1 ? iw / 2 : (seq - 1) / (n - 1) * iw); };
+      var Yep = function(v){ return padT + ih - (v - epLo) / (epHi - epLo) * ih; };
+      var Ywp = function(v){ return padT + ih - (v - wpLo) / (wpHi - wpLo) * ih; };
+
+      c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+      niceTicks(epLo, epHi, 6).forEach(function(t){
+        var y = Yep(t);
+        c.strokeStyle = "#eef0f3"; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(padL, y); c.lineTo(padL + iw, y); c.stroke();
+        c.fillStyle = "#98a2ae"; c.textAlign = "right"; c.textBaseline = "middle";
+        c.fillText(t.toFixed(1), padL - 8, y);
+      });
+      if (epLo < 0 && epHi > 0){
+        var y0 = Yep(0);
+        c.strokeStyle = "#c3c9d1"; c.setLineDash([4, 4]); c.lineWidth = 1;
+        c.beginPath(); c.moveTo(padL, y0); c.lineTo(padL + iw, y0); c.stroke();
+        c.setLineDash([]);
+      }
+      if (dual){
+        niceTicks(wpLo, wpHi, 6).forEach(function(t){
+          var y = Ywp(t);
+          c.fillStyle = "#b08a4a"; c.textAlign = "left"; c.textBaseline = "middle";
+          c.fillText((t * 100).toFixed(0) + "%", padL + iw + 8, y);
+        });
+      }
+      c.strokeStyle = "#e3e6ea"; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(padL, padT + ih); c.lineTo(padL + iw, padT + ih); c.stroke();
+      c.textAlign = "center"; c.textBaseline = "top";
+      plays.forEach(function(p){
+        if (p.seq === 1 || p.seq % 2 === 0 || p.seq === n){
+          c.fillStyle = isCur(p.seq) ? CUR_RING : (isFuture(p.seq) ? FUTURE_INK : "#98a2ae");
+          c.font = isCur(p.seq) ? "bold 11px -apple-system,Segoe UI,sans-serif"
+                                : "10.5px -apple-system,Segoe UI,sans-serif";
+          c.fillText(String(p.seq), X(p.seq), padT + ih + 8);
+        }
+      });
+      c.fillStyle = "#6b7684"; c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+      c.textAlign = "center";
+      c.fillText("play sequence  (1 → " + n + ")", padL + iw / 2, padT + ih + 26);
+
+      c.save();
+      c.translate(14, padT + ih / 2); c.rotate(-Math.PI / 2);
+      c.fillStyle = "#5b7fa6"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = "11px -apple-system,Segoe UI,sans-serif";
+      c.fillText("Expected Points (EP)", 0, 0);
+      c.restore();
+      if (dual){
+        c.save();
+        c.translate(W - 12, padT + ih / 2); c.rotate(Math.PI / 2);
+        c.fillStyle = "#b08a4a"; c.textAlign = "center"; c.textBaseline = "middle";
+        c.font = "11px -apple-system,Segoe UI,sans-serif";
+        c.fillText("Win Probability (WP)", 0, 0);
+        c.restore();
+      }
+
+      /* current-play vertical guide */
+      var cx = X(cur);
+      c.strokeStyle = "rgba(107,111,156,.30)"; c.lineWidth = 1.4; c.setLineDash([5, 4]);
+      c.beginPath(); c.moveTo(cx, padT); c.lineTo(cx, padT + ih); c.stroke();
+      c.setLineDash([]);
+
+      /* segments: past = full color, current = bold, future = soft gray */
+      for (var i = 1; i < plays.length; i++){
+        var a = plays[i - 1], b = plays[i];
+        if (muted[a.type] || muted[b.type]) continue;
+        if (a.ep == null || b.ep == null) continue;
+        var fut = isFuture(b.seq);
+        var isCurSeg = isCur(b.seq);
+        c.strokeStyle = fut ? FUTURE_LINE : TYPE_COLOR[b.type];
+        c.globalAlpha = fut ? 1 : (isCurSeg ? 1 : 0.8);
+        c.lineWidth = isCurSeg ? 3.6 : (fut ? 1.8 : 2.2);
+        c.beginPath(); c.moveTo(X(a.seq), Yep(a.ep)); c.lineTo(X(b.seq), Yep(b.ep)); c.stroke();
+        c.globalAlpha = 1;
+      }
+      /* WP segments follow the same convention: past = dashed amber (unchanged),
+         current = bold, future = muted soft gray */
+      if (dual){
+        for (var j = 1; j < plays.length; j++){
+          var wa = plays[j - 1], wb = plays[j];
+          if (muted[wa.type] || muted[wb.type]) continue;
+          if (wa.wp == null || wb.wp == null) continue;
+          var wfut = isFuture(wb.seq);
+          var wisCur = isCur(wb.seq);
+          c.strokeStyle = wfut ? FUTURE_LINE : "#b08a4a";
+          c.globalAlpha = wfut ? 1 : (wisCur ? 1 : 0.85);
+          c.lineWidth = wisCur ? 3.4 : (wfut ? 1.6 : 2);
+          c.setLineDash(wfut ? [4, 4] : [6, 4]);
+          c.beginPath();
+          c.moveTo(X(wa.seq), Ywp(wa.wp));
+          c.lineTo(X(wb.seq), Ywp(wb.wp));
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+        c.setLineDash([]);
+      }
+
+      plays.forEach(function(p){
+        if (muted[p.type] || p.ep == null) return;
+        var x = X(p.seq), y = Yep(p.ep);
+        var fut = isFuture(p.seq), isc = isCur(p.seq);
+        var col = fut ? FUTURE_FILL : TYPE_COLOR[p.type];
+        var r = isc ? 6.4 : 4.2;
+        c.beginPath();
+        if (p.type === "pass"){ c.arc(x, y, r, 0, Math.PI * 2); }
+        else if (p.type === "run"){ c.rect(x - r * 0.86, y - r * 0.86, r * 1.72, r * 1.72); }
+        else if (p.type === "no_play"){
+          c.moveTo(x, y - r * 1.2); c.lineTo(x + r * 1.2, y); c.lineTo(x, y + r * 1.2); c.lineTo(x - r * 1.2, y);
+          c.closePath();
+        } else {
+          c.moveTo(x, y - r * 1.28); c.lineTo(x + r * 1.28, y + r * 0.95); c.lineTo(x - r * 1.28, y + r * 0.95);
+          c.closePath();
+        }
+        c.fillStyle = col; c.fill();
+        c.strokeStyle = fut ? "#ffffff" : "#ffffff"; c.lineWidth = isc ? 2 : 1.4; c.stroke();
+        if (isc){
+          c.beginPath(); c.arc(x, y, r + 5.5, 0, Math.PI * 2);
+          c.strokeStyle = CUR_RING; c.lineWidth = 2.4; c.stroke();
+          c.beginPath(); c.arc(x, y, r + 10, 0, Math.PI * 2);
+          c.strokeStyle = "rgba(107,111,156,.28)"; c.lineWidth = 1.4; c.stroke();
+        }
+        if (p.td && !fut){
+          c.beginPath(); c.arc(x, y, r + 8, 0, Math.PI * 2);
+          c.strokeStyle = "#b08a4a"; c.lineWidth = 2; c.stroke();
+        }
+        trajHit.push({ x: x, y: y, p: p });
+      });
+
+      /* WP markers — same convention: past = amber dot, current = bold with halo,
+         future = muted soft gray */
+      if (dual){
+        plays.forEach(function(p){
+          if (muted[p.type] || p.wp == null) return;
+          var wx = X(p.seq), wy = Ywp(p.wp);
+          var wfut = isFuture(p.seq), wisc = isCur(p.seq);
+          var wr = wisc ? 5.6 : 3.4;
+          c.beginPath(); c.arc(wx, wy, wr, 0, Math.PI * 2);
+          c.fillStyle = wfut ? FUTURE_FILL : "#b08a4a";
+          c.fill();
+          c.strokeStyle = "#ffffff"; c.lineWidth = wisc ? 2 : 1.3; c.stroke();
+          if (wisc){
+            c.beginPath(); c.arc(wx, wy, wr + 5, 0, Math.PI * 2);
+            c.strokeStyle = CUR_RING; c.lineWidth = 2.4; c.stroke();
+            c.beginPath(); c.arc(wx, wy, wr + 9.5, 0, Math.PI * 2);
+            c.strokeStyle = "rgba(107,111,156,.28)"; c.lineWidth = 1.4; c.stroke();
+          }
+          trajHit.push({ x: wx, y: wy, p: p });
+        });
+      }
+
+      /* current play label */
+      var cp = plays[cur - 1];
+      if (cp && cp.ep != null && !muted[cp.type]){
+        var lx = X(cur), ly = Yep(cp.ep);
+        var lab = "▶ #" + cp.play_id + "  " + TYPE_LABEL[cp.type];
+        c.font = "bold 11px -apple-system,Segoe UI,sans-serif";
+        var tw = c.measureText(lab).width + 16, th = 20;
+        var bx = Math.max(padL + 2, Math.min(lx - tw / 2, padL + iw - tw - 2));
+        var by = ly - 34; if (by < padT + 2) by = ly + 16;
+        c.fillStyle = CUR_RING; roundRect(c, bx, by, tw, th, 5); c.fill();
+        c.fillStyle = "#ffffff"; c.textAlign = "left"; c.textBaseline = "middle";
+        c.fillText(lab, bx + 8, by + th / 2);
+      }
+
+      /* current play WP tag — amber, so the bold WP point is unmistakable */
+      if (dual && cp && cp.wp != null && !muted[cp.type]){
+        var wx2 = X(cur), wy2 = Ywp(cp.wp);
+        var wlab = "▶ WP " + pct(cp.wp);
+        c.font = "bold 10.5px -apple-system,Segoe UI,sans-serif";
+        var wtw = c.measureText(wlab).width + 14, wth = 18;
+        var wbx = Math.max(padL + 2, Math.min(wx2 - wtw / 2, padL + iw - wtw - 2));
+        var wby = wy2 + 16; if (wby + wth > padT + ih - 2) wby = wy2 - 16 - wth;
+        c.fillStyle = "#b08a4a"; roundRect(c, wbx, wby, wtw, wth, 5); c.fill();
+        c.fillStyle = "#ffffff"; c.textAlign = "left"; c.textBaseline = "middle";
+        c.fillText(wlab, wbx + 7, wby + wth / 2);
+      }
+
+      var placed = [];
+      var items = plays.filter(function(p){
+        return CALLOUTS[p.play_id] && !muted[p.type] && p.ep != null && !isFuture(p.seq);
+      }).map(function(p){
+        var co = CALLOUTS[p.play_id];
+        return { p: p, x: X(p.seq), y: Yep(p.ep), side: co.side, text: co.text };
+      });
+      items.sort(function(a, b){ return a.y - b.y; });
+      c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+      items.forEach(function(it){
+        var label = "#" + it.p.play_id + "  " + it.text;
+        var tw = c.measureText(label).width + 14;
+        var th = 19;
+        var lx = it.side < 0 ? it.x - 26 - tw : it.x + 26;
+        lx = Math.max(padL + 2, Math.min(lx, padL + iw - tw - 2));
+        var ly = it.y + it.side * 34 - th / 2;
+        ly = Math.max(padT + 2, Math.min(ly, padT + ih - th - 2));
+        var guard = 0;
+        while (guard++ < 40 && placed.some(function(qq){
+          return Math.abs(qq.ly - ly) < th + 3 && Math.abs(qq.lx - lx) < tw + 8;
+        })){ ly += it.side < 0 ? -(th + 4) : (th + 4); }
+        ly = Math.max(padT + 2, Math.min(ly, padT + ih - th - 2));
+        placed.push({ lx: lx, ly: ly });
+
+        var ax = it.side < 0 ? lx + tw : lx;
+        var ay = ly + th / 2;
+        c.strokeStyle = "#6b6f9c"; c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(ax, ay); c.lineTo(it.x, it.y); c.stroke();
+        c.beginPath(); c.arc(it.x, it.y, 2.6, 0, Math.PI * 2); c.fillStyle = "#6b6f9c"; c.fill();
+
+        c.fillStyle = "rgba(107,111,156,.10)";
+        roundRect(c, lx, ly, tw, th, 5); c.fill();
+        c.strokeStyle = "rgba(107,111,156,.55)"; c.lineWidth = 1;
+        roundRect(c, lx, ly, tw, th, 5); c.stroke();
+        c.fillStyle = "#3f4266"; c.textAlign = "left"; c.textBaseline = "middle";
+        c.fillText(label, lx + 7, ay);
+      });
+
+      c.fillStyle = "#6b7684"; c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+      c.textAlign = "left"; c.textBaseline = "top";
+      c.fillText("Solid = EP (left axis)   ·   Dashed amber = WP (right axis)   ·   both follow past / current / future", padL, 8);
+    }
+
+    /* ---------- Chart C: Minard flow map ---------- */
+    var minardHit = [];
+    function drawMinard(){
+      var cv = $("minard"), s = setup(cv), c = s.c, W = s.w, H = s.h;
+      var padL = 46, padR = 30, padT = 34;
+      var iw = W - padL - padR;
+      var fieldH = 200;
+      var fieldBottom = padT + fieldH;
+      var pressTop = fieldBottom + 50;
+      var pressH = 108;
+      minardHit = [];
+
+      var pts = plays.filter(function(p){ return p.fx != null; });
+      if (!pts.length){
+        c.fillStyle = "#6b7684"; c.font = "13px sans-serif";
+        c.fillText("Field-position data unavailable for this drive.", padL, padT + 20);
+        return;
+      }
+
+      var X = function(fx){ return padL + (fx / 100) * iw; };
+
+      var vals = pts.map(function(p){ return ribbonMetric === "wp" ? p.wp : p.ep; })
+                    .filter(function(v){ return v != null; });
+      var vLo = Math.min.apply(null, vals), vHi = Math.max.apply(null, vals);
+      if (vHi - vLo < 1e-9){ vHi = vLo + 1; }
+      var MAXW = Math.min(78, fieldH * 0.42);
+      var MINW = 3;
+      var thick = function(v){
+        if (v == null) return MINW;
+        var t = (v - vLo) / (vHi - vLo);
+        return MINW + t * (MAXW - MINW);
+      };
+
+      var midY = padT + fieldH / 2;
+
+      for (var b = 0; b < 10; b++){
+        if (b % 2 === 0) continue;
+        c.fillStyle = "#f7f8fa";
+        c.fillRect(X(b * 10), padT, X((b + 1) * 10) - X(b * 10), fieldH);
+      }
+      c.fillStyle = "rgba(91,127,166,.07)";
+      c.fillRect(X(0), padT, X(4) - X(0), fieldH);
+      c.fillStyle = "rgba(168,84,79,.07)";
+      c.fillRect(X(96), padT, X(100) - X(96), fieldH);
+
+      c.font = "9.5px -apple-system,Segoe UI,sans-serif";
+      for (var yl = 0; yl <= 100; yl += 10){
+        var x = X(yl);
+        c.strokeStyle = yl === 50 ? "#d7dbe0" : "#eef0f3";
+        c.lineWidth = yl === 50 ? 1.2 : 1;
+        c.beginPath(); c.moveTo(x, padT); c.lineTo(x, fieldBottom); c.stroke();
+        var lab = yl === 0 ? "MIA 0" : yl === 100 ? "CHI 0" : yl === 50 ? "50" :
+                  (yl < 50 ? "MIA " + yl : "CHI " + (100 - yl));
+        c.fillStyle = "#b3bac2"; c.textAlign = "center"; c.textBaseline = "top";
+        c.fillText(lab, x, fieldBottom + 4);
+      }
+      c.fillStyle = "#6b7684"; c.textAlign = "center"; c.textBaseline = "top";
+      c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+      c.fillText("field position  —  Miami marching left → right toward Chicago's goal line",
+                 padL + iw / 2, fieldBottom + 22);
+
+      /* ---- the ribbon: one quad band per play, width = resource ---- */
+      var prev = null;
+      pts.forEach(function(p){
+        var v = ribbonMetric === "wp" ? p.wp : p.ep;
+        var w = thick(v);
+        var x = X(p.fx);
+        var fut = isFuture(p.seq), isc = isCur(p.seq);
+        var advancing = (p.epa != null && p.epa > 0) || (p.yards != null && p.yards > 0);
+        var retreating = (p.epa != null && p.epa < 0) || (p.yards != null && p.yards < 0);
+        /* near-zero special-teams plays are muted to soft gray, exactly like the EPA bar chart.
+           The current play is never muted — it must stay bold and noticeable. */
+        var mutedBand = muteSTMinard && isNearZeroST(p) && !isc;
+        var col = fut ? FUTURE_FILL
+                      : (mutedBand ? "#d7dbe0" : (advancing ? "#4a7c59" : retreating ? "#a8544f" : "#98a2ae"));
+        var alpha = fut ? 0.55
+                        : (isc ? 0.92 : (mutedBand ? 0.34 : (advancing ? 0.42 : retreating ? 0.46 : 0.30)));
+
+        if (prev){
+          var pw = thick(prev.v);
+          var px = X(prev.fx);
+          c.beginPath();
+          c.moveTo(px, midY - pw / 2);
+          c.lineTo(x, midY - w / 2);
+          c.lineTo(x, midY + w / 2);
+          c.lineTo(px, midY + pw / 2);
+          c.closePath();
+          c.fillStyle = col; c.globalAlpha = alpha; c.fill();
+          c.globalAlpha = fut ? 0.5 : (isc ? 1 : (mutedBand ? 0.55 : 0.85));
+          c.strokeStyle = fut ? FUTURE_LINE : (mutedBand ? "#d7dbe0" : col);
+          c.lineWidth = isc ? 2.2 : 1;
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+        if (retreating && prev && !fut && !mutedBand){
+          c.strokeStyle = "#a8544f"; c.lineWidth = 1.6;
+          c.beginPath();
+          c.moveTo(x, midY - w / 2 - 3);
+          c.lineTo(x, midY + w / 2 + 3);
+          c.stroke();
+        }
+        minardHit.push({ x: x, y: midY, w: w, p: p });
+        prev = { fx: p.fx, v: v };
+      });
+
+      /* ribbon centerline */
+      c.strokeStyle = "rgba(31,41,51,.28)"; c.lineWidth = 1; c.setLineDash([3, 3]);
+      c.beginPath();
+      pts.forEach(function(p, i){
+        var x = X(p.fx);
+        if (i === 0) c.moveTo(x, midY); else c.lineTo(x, midY);
+      });
+      c.stroke(); c.setLineDash([]);
+
+      /* play markers on the ribbon */
+      pts.forEach(function(p){
+        var v = ribbonMetric === "wp" ? p.wp : p.ep;
+        var w = thick(v);
+        var x = X(p.fx);
+        var fut = isFuture(p.seq), isc = isCur(p.seq);
+        var mutedDot = muteSTMinard && isNearZeroST(p) && !isc;
+        c.beginPath(); c.arc(x, midY, isc ? 4.6 : 2.6, 0, Math.PI * 2);
+        c.fillStyle = "#ffffff"; c.fill();
+        c.strokeStyle = fut ? FUTURE_INK : (mutedDot ? "#c3c9d1" : TYPE_COLOR[p.type]);
+        c.lineWidth = isc ? 2.6 : 1.6; c.stroke();
+        if (isc){
+          c.beginPath(); c.arc(x, midY, 9.5, 0, Math.PI * 2);
+          c.strokeStyle = CUR_RING; c.lineWidth = 2.2; c.stroke();
+        }
+        if (p.td && !fut){
+          c.beginPath(); c.arc(x, midY, 7, 0, Math.PI * 2);
+          c.strokeStyle = "#b08a4a"; c.lineWidth = 2; c.stroke();
+        }
+      });
+
+      /* current snap vertical guide + label */
+      var cp = pts.filter(function(p){ return isCur(p.seq); })[0];
+      if (cp){
+        var gx = X(cp.fx);
+        c.strokeStyle = "rgba(107,111,156,.34)"; c.lineWidth = 1.4; c.setLineDash([5, 4]);
+        c.beginPath(); c.moveTo(gx, padT); c.lineTo(gx, fieldBottom); c.stroke();
+        c.setLineDash([]);
+        var lab2 = "▶ #" + cp.play_id + "  " + (cp.yrdln || "");
+        c.font = "bold 10.5px -apple-system,Segoe UI,sans-serif";
+        var tw2 = c.measureText(lab2).width + 14;
+        var bx2 = Math.max(padL + 2, Math.min(gx - tw2 / 2, padL + iw - tw2 - 2));
+        c.fillStyle = CUR_RING; roundRect(c, bx2, padT + 2, tw2, 18, 5); c.fill();
+        c.fillStyle = "#ffffff"; c.textAlign = "left"; c.textBaseline = "middle";
+        c.fillText(lab2, bx2 + 7, padT + 11);
+      }
+
+      c.fillStyle = "#6b7684"; c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+      c.textAlign = "left"; c.textBaseline = "top";
+      c.fillText("ribbon thickness = " + (ribbonMetric === "wp" ? "Win Probability" : "Expected Points") +
+                 "   (" + vLo.toFixed(2) + " → " + vHi.toFixed(2) + ")", padL, 8);
+      c.textAlign = "right";
+      c.fillStyle = "#4a7c59"; c.fillText("advancing", padL + iw, 8);
+      c.fillStyle = "#a8544f"; c.fillText("retreating", padL + iw, 22);
+
+
+      /* ---- linked pressure scale ---- */
+      var maxYtg = 0;
+      pts.forEach(function(p){ if (p.ydstogo != null) maxYtg = Math.max(maxYtg, p.ydstogo); });
+      maxYtg = Math.max(maxYtg, 10);
+      var Yp = function(v){ return pressTop + (v / maxYtg) * pressH; };
+
+      if (pressureOn){
+        c.strokeStyle = "#e3e6ea"; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(padL, pressTop); c.lineTo(padL + iw, pressTop); c.stroke();
+
+        /* jagged pressure line, drawn segment by segment so muted ST plays gray out too:
+           past/current = full color, future = soft gray, near-zero ST = muted gray */
+        var prevP = null;
+        pts.forEach(function(p){
+          if (p.ydstogo == null) return;
+          if (prevP && prevP.ydstogo != null){
+            var futSeg = isFuture(p.seq) || isFuture(prevP.seq);
+            var muteSeg = muteSTMinard && !futSeg &&
+                          (isNearZeroST(p) || isNearZeroST(prevP));
+            c.strokeStyle = futSeg ? FUTURE_LINE : (muteSeg ? "#d7dbe0" : "#6b6f9c");
+            c.lineWidth = 1.8;
+            c.beginPath();
+            c.moveTo(X(prevP.fx), Yp(prevP.ydstogo));
+            c.lineTo(X(p.fx), Yp(p.ydstogo));
+            c.stroke();
+          }
+          prevP = p;
+        });
+
+        pts.forEach(function(p){
+          if (p.ydstogo == null) return;
+          var x = X(p.fx), y = Yp(p.ydstogo);
+          var fut = isFuture(p.seq), isc = isCur(p.seq);
+          var mutedPt = muteSTMinard && isNearZeroST(p) && !isc;
+          c.strokeStyle = fut ? "rgba(226,229,233,.9)"
+                              : (mutedPt ? "rgba(215,219,224,.9)" : "rgba(107,111,156,.22)");
+          c.lineWidth = 1;
+          c.beginPath(); c.moveTo(x, fieldBottom); c.lineTo(x, y); c.stroke();
+          c.beginPath(); c.arc(x, y, isc ? 4.6 : 3, 0, Math.PI * 2);
+          c.fillStyle = fut ? FUTURE_FILL : (mutedPt ? "#d7dbe0" : "#6b6f9c"); c.fill();
+          c.strokeStyle = "#ffffff"; c.lineWidth = isc ? 2 : 1.2; c.stroke();
+          if (isc){
+            c.beginPath(); c.arc(x, y, 9, 0, Math.PI * 2);
+            c.strokeStyle = CUR_RING; c.lineWidth = 2; c.stroke();
+          }
+        });
+        var spike = pts.filter(function(p){ return p.ydstogo === maxYtg; })[0];
+        if (spike){
+          var sx = X(spike.fx), sy = Yp(spike.ydstogo);
+          c.fillStyle = "#a8544f"; c.font = "10px -apple-system,Segoe UI,sans-serif";
+          c.textAlign = "center"; c.textBaseline = "bottom";
+          c.fillText("3rd & " + spike.ydstogo + " — choke point", sx, sy - 6);
+        }
+        c.fillStyle = "#6b7684"; c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+        c.textAlign = "left"; c.textBaseline = "top";
+        c.fillText("pressure scale — yards to go (anchored to snap yard line)", padL, pressTop + pressH + 6);
+      } else {
+        c.fillStyle = "#98a2ae"; c.font = "10.5px -apple-system,Segoe UI,sans-serif";
+        c.textAlign = "left"; c.textBaseline = "top";
+        c.fillText("pressure scale hidden", padL, pressTop + 6);
+      }
+    }
+
+    /* ---------- Chart B: diverging EPA bars ---------- */
+    var barHit = [];
+    function drawBars(){
+      var cv = $("epabars"), s = setup(cv), c = s.c, W = s.w, H = s.h;
+      var padL = 132, padR = 58, padT = 30, padB = 34;
+      var iw = W - padL - padR, ih = H - padT - padB;
+      barHit = [];
+
+      var rows = plays.slice();
+      var n = rows.length;
+      var rowH = ih / n;
+      var barH = Math.max(6, Math.min(20, rowH - 5));
+
+      var maxAbs = 0.5;
+      rows.forEach(function(p){ if (p.epa != null) maxAbs = Math.max(maxAbs, Math.abs(p.epa)); });
+      maxAbs = Math.ceil(maxAbs * 10) / 10;
+      var zeroX = padL + iw / 2;
+      var scale = (iw / 2) / maxAbs;
+      var X = function(v){ return zeroX + v * scale; };
+
+      c.font = "10px -apple-system,Segoe UI,sans-serif";
+      niceTicks(-maxAbs, maxAbs, 6).forEach(function(t){
+        var x = X(t);
+        c.strokeStyle = t === 0 ? "#c3c9d1" : "#eef0f3";
+        c.lineWidth = t === 0 ? 1.4 : 1;
+        c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ih); c.stroke();
+        c.fillStyle = "#98a2ae"; c.textAlign = "center"; c.textBaseline = "top";
+        c.fillText(t.toFixed(1), x, padT + ih + 7);
+      });
+      c.fillStyle = "#6b7684"; c.textAlign = "center"; c.textBaseline = "top";
+      c.fillText("EPA  (expected points added)", zeroX, 8);
+
+      var muteST = $("muteChk").checked;
+
+      rows.forEach(function(p, i){
+        var y = padT + i * rowH + (rowH - barH) / 2;
+        var v = p.epa == null ? 0 : p.epa;
+        var isST = (p.type === "kickoff" || p.type === "extra_point" || p.type === "punt" || p.type === "field_goal");
+        var nearZero = Math.abs(v) < 0.1;
+        var mutedBar = muteST && isST && nearZero;
+        var fut = isFuture(p.seq), isc = isCur(p.seq);
+
+        /* current-play highlight band */
+        if (isc){
+          c.fillStyle = "rgba(107,111,156,.13)";
+          c.fillRect(padL - 4, padT + i * rowH, iw + 8, rowH);
+          c.strokeStyle = "rgba(107,111,156,.55)"; c.lineWidth = 1.2;
+          c.strokeRect(padL - 4, padT + i * rowH, iw + 8, rowH);
+        }
+
+        var col;
+        if (fut) col = FUTURE_FILL;
+        else if (mutedBar) col = "#d7dbe0";
+        else if (v >= 0) col = v > 0.5 ? "#4a7c59" : "#7ba888";
+        else col = v < -0.5 ? "#a8544f" : "#c99a96";
+
+        var x0 = zeroX, x1 = X(v);
+        var bx = Math.min(x0, x1), bw = Math.abs(x1 - x0);
+        c.fillStyle = col;
+        roundRect(c, bx, y, Math.max(bw, 1.2), barH, 3); c.fill();
+        if (isc){
+          c.strokeStyle = CUR_RING; c.lineWidth = 1.8;
+          roundRect(c, bx, y, Math.max(bw, 1.2), barH, 3); c.stroke();
+        }
+
+        c.font = isc ? "bold 10.5px -apple-system,Segoe UI,sans-serif"
+                     : "10px -apple-system,Segoe UI,sans-serif";
+        c.textBaseline = "middle";
+        var vcol = fut ? FUTURE_INK : (mutedBar ? "#98a2ae" : (v >= 0 ? "#4a7c59" : "#a8544f"));
+        if (v >= 0){ c.textAlign = "left"; c.fillStyle = vcol; c.fillText(fmtSigned(v), x1 + 6, y + barH / 2); }
+        else { c.textAlign = "right"; c.fillStyle = vcol; c.fillText(fmtSigned(v), x1 - 6, y + barH / 2); }
+
+        var sit = p.down ? (p.down + " & " + p.ydstogo + " @ " + p.yrdln) : (p.yrdln || "");
+        var lab = p.seq + ". #" + p.play_id + "  " + TYPE_LABEL[p.type];
+        c.textAlign = "right"; c.textBaseline = "middle";
+        c.fillStyle = fut ? FUTURE_INK : (mutedBar ? "#b3bac2" : (isc ? "#1f2933" : "#4b5563"));
+        c.font = isc ? "bold 11px -apple-system,Segoe UI,sans-serif"
+                     : "10.5px -apple-system,Segoe UI,sans-serif";
+        c.fillText(lab, padL - 8, y + barH / 2 - 5.5);
+        c.fillStyle = fut ? FUTURE_INK : (mutedBar ? "#c3c9d1" : "#8b95a1");
+        c.font = "9.5px -apple-system,Segoe UI,sans-serif";
+        c.fillText(sit, padL - 8, y + barH / 2 + 6);
+
+        barHit.push({ x0: padL, x1: padL + iw, y: y, h: barH, p: p, muted: mutedBar });
+      });
+    }
+
+    /* ---------- tooltips ---------- */
+    function situation(p){
+      if (p.down) return ord(p.down) + " & " + p.ydstogo + " at " + p.yrdln;
+      return (p.yrdln ? "at " + p.yrdln : "—");
+    }
+    function tipHtml(p){
+      var ph = phaseOf(p.seq);
+      var tag = ph === "cur" ? " · CURRENT" : (ph === "future" ? " · upcoming" : "");
+      if (muteSTMinard && isNearZeroST(p) && ph !== "cur") tag += " · muted ST";
+      var h = '<div class="tt">Play #' + esc(p.play_id) + ' &middot; ' + esc(TYPE_LABEL[p.type]) + esc(tag) + '</div>';
+      h += '<div class="row"><span class="l">Situation</span><span class="r">' + esc(situation(p)) + '</span></div>';
+      h += '<div class="row"><span class="l">Clock</span><span class="r">Q' + esc(p.qtr) + ' ' + esc(p.clock) + '</span></div>';
+      h += '<div class="row"><span class="l">Pre-play EP</span><span class="r">' + esc(fmt(p.ep)) + '</span></div>';
+      h += '<div class="row"><span class="l">Win prob</span><span class="r">' + esc(pct(p.wp)) + '</span></div>';
+      h += '<div class="row"><span class="l">EPA</span><span class="r" style="color:' +
+        (p.epa >= 0 ? "#4a7c59" : "#a8544f") + '">' + esc(fmtSigned(p.epa)) + '</span></div>';
+      h += '<div class="dsc">' + esc(p.desc) + '</div>';
+      return h;
+    }
+
+    var tipA = $("tipA"), tipB = $("tipB"), tipC = $("tipC");
+    $("traj").addEventListener("mousemove", function(e){
+      var r = this.getBoundingClientRect();
+      var mx = e.clientX - r.left, my = e.clientY - r.top;
+      var best = null, bd = 1e9;
+      trajHit.forEach(function(h){
+        var d = (h.x - mx) * (h.x - mx) + (h.y - my) * (h.y - my);
+        if (d < bd){ bd = d; best = h; }
+      });
+      if (best && bd < 900) tipShow(tipA, { w: r.width, h: r.height }, tipHtml(best.p), best.x, best.y);
+      else tipHide(tipA);
+    });
+    $("traj").addEventListener("mouseleave", function(){ tipHide(tipA); });
+
+    $("minard").addEventListener("mousemove", function(e){
+      var r = this.getBoundingClientRect();
+      var mx = e.clientX - r.left, my = e.clientY - r.top;
+      var best = null, bd = 1e9;
+      minardHit.forEach(function(h){
+        var d = Math.abs(h.x - mx);
+        if (d < bd){ bd = d; best = h; }
+      });
+      if (best && bd < 26) tipShow(tipC, { w: r.width, h: r.height }, tipHtml(best.p), best.x, best.y);
+      else tipHide(tipC);
+    });
+    $("minard").addEventListener("mouseleave", function(){ tipHide(tipC); });
+
+    $("epabars").addEventListener("mousemove", function(e){
+      var r = this.getBoundingClientRect();
+      var mx = e.clientX - r.left, my = e.clientY - r.top;
+      var best = null;
+      barHit.forEach(function(h){
+        if (mx >= h.x0 && mx <= h.x1 && my >= h.y - 2 && my <= h.y + h.h + 2) best = h;
+      });
+      if (best) tipShow(tipB, { w: r.width, h: r.height }, tipHtml(best.p), mx, my);
+      else tipHide(tipB);
+    });
+    $("epabars").addEventListener("mouseleave", function(){ tipHide(tipB); });
+
+    /* ---------- transport / progression ---------- */
+    function renderTransport(){
+      var p = plays[cur - 1];
+      $("curNum").textContent = String(cur);
+      $("totNum").textContent = String(plays.length);
+      $("scrub").value = String(cur);
+      $("btnPrev").disabled = (cur <= 1);
+      $("btnFirst").disabled = (cur <= 1);
+      $("btnNext").disabled = (cur >= plays.length);
+      $("btnLast").disabled = (cur >= plays.length);
+      var chip = $("stateChip");
+      chip.textContent = cur >= plays.length ? "Final play" : "Current";
+      chip.classList.add("cur");
+
+      var sit = p.down ? (ord(p.down) + " & " + p.ydstogo + " at " + p.yrdln)
+                       : (p.yrdln ? "at " + p.yrdln : "—");
+      var epaCls = (p.epa != null && p.epa >= 0) ? "pos" : "neg";
+      var html = '';
+      html += '<span class="pid">Play ' + esc(cur) + ' of ' + esc(plays.length) + ' &middot; #' + esc(p.play_id) + '</span>';
+      html += '<span class="sit">' + esc(TYPE_LABEL[p.type]) + ' &middot; ' + esc(sit) +
+              ' &middot; Q' + esc(p.qtr) + ' ' + esc(p.clock) + '</span>';
+      html += '<span class="stat">EP <b>' + esc(fmt(p.ep)) + '</b></span>';
+      html += '<span class="stat">WP <b>' + esc(pct(p.wp)) + '</b></span>';
+      html += '<span class="stat ' + epaCls + '">EPA <b>' + esc(fmtSigned(p.epa)) + '</b></span>';
+      html += '<span class="stat">Yds <b>' + esc(p.yards == null ? "—" : p.yards) + '</b></span>';
+      html += '<span class="dsc"><span class="dsctxt">' + esc(p.desc) + '</span></span>';
+      $("tplay").innerHTML = html;
+    }
+
+    function setCur(v){
+      var nv = Math.max(1, Math.min(plays.length, v));
+      if (nv === cur) return;
+      cur = nv;
+      renderTransport();
+      drawTraj(); drawMinard(); drawBars();
+    }
+
+    $("btnPrev").addEventListener("click", function(){ setCur(cur - 1); });
+    $("btnNext").addEventListener("click", function(){ setCur(cur + 1); });
+    $("btnFirst").addEventListener("click", function(){ setCur(1); });
+    $("btnLast").addEventListener("click", function(){ setCur(plays.length); });
+    $("scrub").addEventListener("input", function(){ setCur(Number(this.value)); });
+    document.addEventListener("keydown", function(e){
+      var tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" && e.target.type !== "range") return;
+      if (e.key === "ArrowRight" || e.key === "PageDown"){ e.preventDefault(); setCur(cur + 1); }
+      else if (e.key === "ArrowLeft" || e.key === "PageUp"){ e.preventDefault(); setCur(cur - 1); }
+      else if (e.key === "Home"){ e.preventDefault(); setCur(1); }
+      else if (e.key === "End"){ e.preventDefault(); setCur(plays.length); }
+    });
+
+    /* ---------- controls ---------- */
+    Array.prototype.forEach.call($("ribbonSeg").querySelectorAll("button"), function(b){
+      b.addEventListener("click", function(){
+        ribbonMetric = b.getAttribute("data-r");
+        Array.prototype.forEach.call($("ribbonSeg").querySelectorAll("button"), function(o){
+          o.classList.toggle("on", o === b);
+        });
+        drawMinard();
+      });
+    });
+    $("muteMinardChk").addEventListener("change", function(){
+      muteSTMinard = this.checked;
+      $("muteMinardLbl").classList.toggle("on", muteSTMinard);
+      drawMinard();
+    });
+    $("muteChk").addEventListener("change", function(){
+      $("muteLbl").classList.toggle("on", this.checked);
+      drawBars();
+    });
+
+    /* ---------- drive ranking table ---------- */
+    var rq = RB.queries["drive_rank"];
+    if (rq && rq.rows && rq.rows.length){
+      var ri = rq.index;
+      var top = rq.rows.slice(0, 10);
+      var html = '<thead><tr><th>Drive</th><th>Team</th><th class="num">Plays</th>' +
+        '<th class="num">EP range</th><th class="num">Total EPA</th></tr></thead><tbody>';
+      top.forEach(function(r){
+        var d = r[ri["drive"]];
+        var hi = Number(d) === 6;
+        html += '<tr class="' + (hi ? "hi" : "") + '"><td>' + esc(d) + (hi ? " ★" : "") + '</td>' +
+          '<td>' + esc(r[ri["posteam"]]) + '</td>' +
+          '<td class="num">' + esc(r[ri["plays"]]) + '</td>' +
+          '<td class="num">' + esc(fmt(r[ri["ep_range"]])) + '</td>' +
+          '<td class="num" style="color:' + (Number(r[ri["total_epa"]]) >= 0 ? "#4a7c59" : "#a8544f") + '">' +
+          esc(fmtSigned(r[ri["total_epa"]])) + '</td></tr>';
+      });
+      $("rankTbl").innerHTML = html + '</tbody>';
+    } else {
+      $("rankTbl").innerHTML = '<tbody><tr><td style="color:#6b7684">Drive ranking unavailable.</td></tr></tbody>';
+    }
+
+    /* ---------- render + resize ---------- */
+    function renderAll(){ renderTransport(); drawTraj(); drawMinard(); drawBars(); }
+    renderAll();
+    var t = null;
+    window.addEventListener("resize", function(){
+      clearTimeout(t); t = setTimeout(renderAll, 120);
+    });
+  }).catch(function(err){
+    showError("Failed to load drive data: " + (err && err.message ? err.message : err));
+  });
+})();
+</script>
+
+<details style="margin:16px;font-family:system-ui,sans-serif;"><summary style="cursor:pointer;color:#666;">Show SQL</summary><pre style="overflow:auto;padding:12px;background:#f6f6f6;border-radius:6px;"><code>-- yourql:query drive_flow
+SELECT
+  play_id,
+  play_type,
+  down,
+  ydstogo,
+  yrdln,
+  &#34;time&#34; AS clock,
+  qtr,
+  ep,
+  epa,
+  wp,
+  posteam,
+  defteam,
+  yards_gained,
+  penalty,
+  touchdown,
+  extra_point_attempt,
+  field_goal_attempt,
+  punt_attempt,
+  interception,
+  fumble_lost,
+  sack,
+  &#34;desc&#34; AS play_desc
+FROM pbp_weekend
+WHERE game_id = &#39;2026_14_CHI_MIA&#39;
+  AND drive = 6
+ORDER BY play_id
+
+-- yourql:query drive_rank
+SELECT
+  drive,
+  posteam,
+  COUNT(*) AS plays,
+  MIN(ep) AS min_ep,
+  MAX(ep) AS max_ep,
+  MAX(ep) - MIN(ep) AS ep_range,
+  SUM(epa) AS total_epa,
+  MAX(touchdown) AS scored_td
+FROM pbp_weekend
+WHERE game_id = &#39;2026_14_CHI_MIA&#39;
+GROUP BY drive, posteam
+ORDER BY ep_range DESC
+</code></pre></details>
+
+<footer style="margin:16px;color:#999;font-size:12px;font-family:system-ui,sans-serif;">Generated by YourQL</footer>
+</body>
+</html>

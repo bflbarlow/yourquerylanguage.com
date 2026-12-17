@@ -1,0 +1,462 @@
+/* ==========================================================================
+   YourQL introduction video — styles for animations/introduction.html.
+   Kept separate from styles.css until the intro is finalized and promoted.
+   ========================================================================== */
+
+.intro-stage {
+  position: relative;
+  /* Break out of .container to span the full window width */
+  width: 100vw;
+  max-width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: var(--space-5);
+  aspect-ratio: 16 / 9;
+  /* Scale all animation content relative to the stage, not the viewport */
+  container-type: inline-size;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  overflow: hidden;
+}
+
+.intro-controls {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.intro-hold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+/* --- Script (draft narration) --- */
+.intro-script {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.intro-script-chapter {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-subtle);
+  padding: var(--space-4) var(--space-5);
+}
+.intro-script-chapter h3 {
+  font-size: var(--text-base);
+  margin-bottom: var(--space-2);
+}
+.intro-script-time {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+  margin-left: var(--space-2);
+}
+.intro-script-chapter p { margin-bottom: var(--space-1); }
+.intro-script-chapter p:last-child { margin-bottom: 0; }
+.intro-script-visual { color: var(--color-text-muted); font-size: var(--text-sm); }
+.intro-script-vo { font-size: var(--text-sm); }
+
+/* Pause freezes every running animation inside the stage */
+.intro-stage.is-paused * { animation-play-state: paused !important; }
+
+/* --- Scene 2: laptop appears and opens the YourQL app ---
+   Reuses the walkthrough laptop markup + styles from styles.css; only the
+   wrapper sizing and entrance animation are local to the intro. */
+.intro-triad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0 3cqw;
+}
+
+/* The laptop keeps ONE layout width in every chapter; size changes are done
+   with transform only. Its content (app text) is vw-sized, so a fixed layout
+   width is what keeps the text scaling in perfect sync with the shrink. */
+.intro-laptop {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  width: 38cqw;
+  max-width: 46%;
+  /* Held at the "zoomed" size in every chapter; the size never changes. */
+  transform: scale(1.368);
+  opacity: 0;
+}
+/* Only Chapter 1 fades the laptop in. Chapter 2 opens on Chapter 1's final
+   frame, so the laptop is already fully visible — re-fading it would blink. */
+.intro-scene[data-scene="1"].is-current .intro-laptop {
+  animation: intro-laptop-in .5s ease both;
+}
+/* Chapter 2: the laptop is already open and stays put; only its frame fades,
+   leaving the YourQL app window floating in place. */
+.intro-scene[data-scene="2"] .intro-laptop { opacity: 1; }
+
+/* The app window is a sibling of the laptop chrome (not nested inside
+   .laptop-screen), so its drop shadow is no longer clipped by the screen's
+   overflow:hidden. This layer recreates the desktop's exact box — the lid's
+   2.1% padding around a 16:10 area — so the window keeps identical geometry. */
+.intro-app-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  aspect-ratio: 16 / 10;
+  padding: 2.1%;
+}
+.intro-app-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.intro-scene.is-current[data-scene="2"] .laptop-base,
+.intro-scene.is-current[data-scene="2"] .menubar,
+.intro-scene.is-current[data-scene="2"] .dock {
+  animation: intro-chrome-out .55s ease both;
+}
+.intro-scene.is-current[data-scene="2"] .laptop-screen::after {
+  animation: intro-chrome-out .55s ease both;
+}
+.intro-scene.is-current[data-scene="2"] .laptop-lid {
+  animation: intro-lid-out .7s ease both;
+}
+.intro-scene.is-current[data-scene="2"] .laptop-screen {
+  animation: intro-screen-out .7s ease both;
+}
+/* The app window now lives outside the desktop, so the wallpaper can simply
+   fade out with the rest of the frame — no overlay trick needed. */
+.intro-scene.is-current[data-scene="2"] .desktop {
+  animation: intro-chrome-out .7s ease both;
+}
+@keyframes intro-chrome-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes intro-lid-out {
+  from { background-color: var(--laptop-bezel); box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .05) inset; }
+  to   { background-color: transparent; box-shadow: none; }
+}
+@keyframes intro-screen-out {
+  from { background-color: #000; }
+  to   { background-color: transparent; }
+}
+@keyframes intro-laptop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Database node (left) — a large database server logo */
+.intro-db {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4cqw;
+  opacity: 0;
+  transform: translateX(-3cqw);
+}
+.intro-db-logo {
+  display: block;
+  width: 12.5cqw;
+  height: 12.5cqw;
+}
+.intro-scene[data-scene="2"].is-current .intro-db {
+  animation: intro-node-in .6s cubic-bezier(.2, .8, .25, 1) .9s both;
+}
+
+/* Model node (right) — glyph box with the label outside the box */
+.intro-model {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4cqw;
+  opacity: 0;
+  transform: translateX(3cqw);
+}
+.intro-model-box {
+  width: 12.5cqw;
+  height: 12.5cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #3a3550, #241f38);
+  border-radius: 1.25cqw;
+  box-shadow: 0 1.6cqw 2.85cqw -1.43cqw rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06) inset;
+}
+.intro-model .model-glyph { width: 7.6cqw; height: 7.6cqw; }
+.intro-model .model-label { color: var(--color-text); }
+/* Object captions: much larger than the walkthrough's defaults */
+.intro-db .db-label,
+.intro-model .model-label {
+  margin-top: 0;
+  font-size: 2cqw;
+  font-weight: 700;
+}
+.intro-scene[data-scene="2"].is-current .intro-model {
+  animation: intro-node-in .6s cubic-bezier(.2, .8, .25, 1) 2.7s both;
+}
+@keyframes intro-node-in {
+  to { opacity: 1; transform: none; }
+}
+
+/* Connection lines: a solid accent line that shimmers once on entry, then
+   freezes as a whole blue line. Each line arrives with its own node — the left
+   one with the database, the right one only once the model shows up. */
+.intro-link {
+  position: relative;
+  z-index: 3;
+  flex: 1 1 auto;
+  min-width: 3cqw;
+  max-width: 6cqw;
+  height: .45cqw;
+  border-radius: .225cqw;
+  background: var(--color-accent);
+  overflow: hidden;
+  opacity: 0;
+}
+/* Reach just past the laptop frame to plug into the app window's edge */
+.intro-triad > .intro-link:nth-child(2) { margin-right: -0.6cqw; }
+.intro-triad > .intro-link:nth-child(4) { margin-left: -0.6cqw; }
+.intro-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent);
+  transform: translateX(-100%);
+}
+/* Left line — arrives with the database, sweeps toward the app window. */
+.intro-scene[data-scene="2"].is-current .intro-link:nth-child(2) {
+  animation: intro-link-in .4s ease 1.5s both;
+}
+.intro-scene[data-scene="2"].is-current .intro-link:nth-child(2)::after {
+  animation: intro-link-shimmer .9s ease 1.7s both;
+}
+/* Right line — arrives with the model, sweeps back toward the app window. */
+.intro-scene[data-scene="2"].is-current .intro-link:nth-child(4) {
+  animation: intro-link-in .4s ease 3.3s both;
+}
+.intro-scene[data-scene="2"].is-current .intro-link:nth-child(4)::after {
+  animation: intro-link-shimmer-rev .9s ease 3.5s both;
+}
+@keyframes intro-link-in { to { opacity: 1; } }
+@keyframes intro-link-shimmer {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
+@keyframes intro-link-shimmer-rev {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(-100%); }
+}
+
+/* --- Chapters 3 & 4: the laptop frame is already gone ------------------- */
+/* Both open on a hard cut from the previous chapter, so the chrome is hidden
+   statically instead of re-running the fade. */
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .intro-laptop { opacity: 1; }
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .laptop-lid { background-color: transparent; box-shadow: none; }
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .laptop-screen { background-color: transparent; }
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .laptop-screen::after { display: none; }
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .laptop-base,
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .menubar,
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .dock,
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .desktop { opacity: 0; }
+
+/* The nodes hold one beat on the emptied stage, then slide back out. */
+.intro-scene[data-scene="3"].is-current .intro-db {
+  animation: intro-node-out .5s ease .7s both;
+}
+.intro-scene[data-scene="3"].is-current .intro-model {
+  animation: intro-node-out-r .5s ease .7s both;
+}
+.intro-scene[data-scene="3"].is-current .intro-link {
+  animation: intro-link-out .4s ease .7s both;
+}
+@keyframes intro-node-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateX(-3cqw); }
+}
+@keyframes intro-node-out-r {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateX(3cqw); }
+}
+@keyframes intro-link-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* Pointer cursor: sized in container units so it scales with the stage. */
+.intro-scene .cursor { width: 1cqw; height: 1cqw; }
+.intro-scene[data-scene="3"] .side-item { transition: transform .12s ease; }
+.intro-scene[data-scene="3"] .side-item.pressed { transform: scale(.96); }
+/* The Discussions view fades in once the pointer clicks the sidebar item. */
+.intro-scene[data-scene="3"] .view-default:not(.is-hidden) { animation: view-in .3s ease both; }
+
+/* Answer bubble: the reply that lands in the discussion after the question.
+   Mirrors the walkthrough's #stage6 .answer-bubble, revealed by .answered. */
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .answer-bubble {
+  align-self: flex-start;
+  background: var(--window-bg);
+  color: var(--window-fg);
+  border: 1px solid rgba(0, 0, 0, .12);
+  border-radius: 12px 12px 12px 3px;
+  transform-origin: bottom left;
+  opacity: 0;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  transform: scale(.6) translateY(8px);
+}
+.intro-scene:is([data-scene="3"], [data-scene="4"]) .stage.answered .answer-bubble {
+  opacity: 1;
+  max-height: 200px;
+  padding-top: 3%;
+  padding-bottom: 3%;
+  margin-bottom: 4%;
+  transform: scale(1) translateY(0);
+}
+
+/* --- Chapter 4: Your Query Language collapses into YourQL --------------- */
+.intro-wordmark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8cqw;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--color-text);
+  pointer-events: none;
+}
+.intro-wordmark .wm-word {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  margin-right: 1.8cqw;
+  opacity: 0;
+  transition: margin-right .7s cubic-bezier(.65, 0, .35, 1), color .5s ease;
+}
+.intro-wordmark .wm-word:last-child { margin-right: 0; }
+/* Collapsing the tail ("uery"/"anguage"): a 1fr → 0fr grid column shrinks the
+   letters away while the layout actually closes up behind them. */
+.intro-wordmark .wm-collapse {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns .7s cubic-bezier(.65, 0, .35, 1);
+}
+/* The tail both collapses and fades, so the letters dissolve away rather than
+   being clipped off at the edge. */
+.intro-wordmark .wm-tail {
+  overflow: hidden;
+  min-width: 0;
+  transition: opacity .55s ease;
+}
+
+/* The three words arrive one after another, then hold. */
+.intro-scene[data-scene="4"].is-current .intro-wordmark .wm-word:nth-child(1) {
+  animation: wm-in .6s cubic-bezier(.2, .8, .25, 1) .8s both;
+}
+.intro-scene[data-scene="4"].is-current .intro-wordmark .wm-word:nth-child(2) {
+  animation: wm-in .6s cubic-bezier(.2, .8, .25, 1) 1.15s both;
+}
+.intro-scene[data-scene="4"].is-current .intro-wordmark .wm-word:nth-child(3) {
+  animation: wm-in .6s cubic-bezier(.2, .8, .25, 1) 1.5s both;
+}
+@keyframes wm-in {
+  from { opacity: 0; transform: translateY(.55cqw); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Joined: the gaps close, the tails collapse, Q and L take the brand accent. */
+.intro-scene[data-scene="4"].joined .intro-wordmark .wm-word { margin-right: 0; }
+.intro-scene[data-scene="4"].joined .intro-wordmark .wm-collapse { grid-template-columns: 0fr; }
+.intro-scene[data-scene="4"].joined .intro-wordmark .wm-tail { opacity: 0; }
+.intro-scene[data-scene="4"].joined .intro-wordmark .wm-query,
+.intro-scene[data-scene="4"].joined .intro-wordmark .wm-lang { color: var(--color-accent); }
+
+/* The app dissolves as the wordmark arrives. */
+.intro-scene[data-scene="4"].is-current .app-window { animation: intro-app-out .6s ease both; }
+@keyframes intro-app-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* --- Scene base --- */
+.intro-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+.intro-scene.is-current { opacity: 1; }
+
+/* --- Caption under the stage (chapter label + controls) --- */
+/* The stage breaks out of .container to full window width, so its caption does
+   too — that keeps the chapter label aligned with the stage's left edge. */
+.intro-figure {
+  max-width: none;
+  margin: 0;
+}
+.intro-caption {
+  width: 100vw;
+  max-width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding: 0 var(--space-5);
+}
+
+/* --- Scene 1: logo reveal --- */
+.intro-logo {
+  font-size: 8cqw;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  opacity: 0;
+}
+.intro-logo span { color: var(--color-accent); }
+.intro-scene.is-current .intro-logo { animation: intro-logo-in 1.2s cubic-bezier(.2, .8, .25, 1) both; }
+
+@keyframes intro-logo-in {
+  0%   { opacity: 0; transform: scale(.7); filter: blur(8px); }
+  60%  { opacity: 1; transform: scale(1.04); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* --- Scene 2: tagline typewriter --- */
+.intro-tagline {
+  font-size: 3cqw;
+  color: var(--color-text-muted);
+  border-right: 2px solid var(--color-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  width: 0;
+}
+.intro-scene.is-current .intro-tagline { animation: intro-type 1.6s steps(40) .3s both, intro-caret .8s step-end infinite; }
+
+@keyframes intro-type { from { width: 0; } to { width: 100%; } }
+@keyframes intro-caret { 50% { border-color: transparent; } }
+
+/* --- Scene 3: product tease (placeholder) --- */
+.intro-tease {
+  font-size: 2.4cqw;
+  font-weight: 600;
+  opacity: 0;
+}
+.intro-scene.is-current .intro-tease { animation: intro-fade-up .9s ease both; }
+
+@keyframes intro-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-logo, .intro-tagline, .intro-tease { animation: none !important; opacity: 1; width: auto; border-right: none; }
+}

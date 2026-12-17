@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Animations — YourQL (internal)</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="../styles.css?v=20261214">
+  <script>
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <style>
+    /* Page-local demo scaffolding only — not part of the site design system. */
+    .anim-demo { margin-bottom: var(--space-7); }
+    .anim-demo h2 { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+    .anim-demo p { color: var(--color-text-muted); font-size: var(--text-sm); margin-bottom: var(--space-3); }
+    .anim-box {
+      position: relative;
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      background: var(--color-bg-subtle);
+      padding: var(--space-5);
+      overflow: hidden;
+      min-height: 90px;
+    }
+    .anim-track { position: relative; height: 40px; }
+    /* Demo instances of site keyframes */
+    .demo-dock-icon {
+      width: 44px; height: 44px; border-radius: 10px;
+      background: var(--color-accent); display: inline-block;
+      animation: stage-dock-bounce .95s ease-in-out infinite;
+    }
+    .demo-view-in { animation: view-in .35s ease both infinite alternate; }
+    .demo-packet-lane { position: relative; height: 12px; border-radius: 6px; background: var(--color-border); }
+    .demo-packet { position: absolute; top: 0; width: 12px; height: 12px; margin-top: 0; animation: db-packet 1.7s linear infinite; }
+    .demo-packet:nth-child(2) { animation-delay: .57s; }
+    .demo-packet:nth-child(3) { animation-delay: 1.14s; }
+    .demo-glyph { width: 44px; height: 44px; border-radius: 8px; background: #b9a6ff; display: inline-block; animation: model-pulse 1.5s ease-in-out infinite; }
+    .demo-float-card { position: absolute; left: 0; top: 0; padding: 8px 14px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); animation: data-float 2.4s cubic-bezier(.45, .05, .25, 1) infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .demo-dock-icon, .demo-view-in, .demo-packet, .demo-glyph, .demo-float-card { animation: none; }
+    }
+  </style>
+</head>
+<body class="page-walkthrough">
+  <div class="container">
+    <header class="site-header">
+      <div class="header-bar">
+        <a class="logo-text" href="../index.html">Your<span>QL</span></a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <h1>Animation reference</h1>
+      <p class="section-intro">Standalone gallery of every animation used on the site. Not linked from anywhere; internal reference only.</p>
+
+      <!-- 1. Full walkthrough player (walkthrough.js) -->
+      <section class="anim-demo" aria-labelledby="demo-walkthrough">
+        <h2 id="demo-walkthrough">Full walkthrough player</h2>
+        <p>The complete chapter-by-chapter product animation, driven by <code>walkthrough.js</code>. This is the same mount used on how-it-works.html.</p>
+        <div data-walkthrough></div>
+      </section>
+
+      <!-- 2. stage-dock-bounce -->
+      <section class="anim-demo" aria-labelledby="demo-dock">
+        <h2 id="demo-dock">stage-dock-bounce</h2>
+        <p>Dock icon bounce when an app launches (walkthrough.js adds <code>.dock-bounce</code> to the stage). 0.95s ease-in-out, one-shot.</p>
+        <div class="anim-box"><span class="demo-dock-icon"></span></div>
+      </section>
+
+      <!-- 3. view-in -->
+      <section class="anim-demo" aria-labelledby="demo-viewin">
+        <h2 id="demo-viewin">view-in</h2>
+        <p>Fade + rise used when a settings view or panel appears (0.35s ease, both). Looping here for inspection.</p>
+        <div class="anim-box"><span class="demo-view-in" style="display:inline-block; padding: 10px 16px; border-radius: 8px; background: var(--color-accent-soft);">settings panel</span></div>
+      </section>
+
+      <!-- 4. db-packet -->
+      <section class="anim-demo" aria-labelledby="demo-packet">
+        <h2 id="demo-packet">db-packet</h2>
+        <p>Packets streaming from the database during schema fetch (stage 4, <code>.pulling</code>). 1.7s linear infinite, staggered by .57s.</p>
+        <div class="anim-box"><div class="demo-packet-lane"><span class="db-packet demo-packet"></span><span class="db-packet demo-packet"></span><span class="db-packet demo-packet"></span></div></div>
+      </section>
+
+      <!-- 5. model-pulse -->
+      <section class="anim-demo" aria-labelledby="demo-pulse">
+        <h2 id="demo-pulse">model-pulse</h2>
+        <p>Pulsing glyph on the AI model node while a request is in flight (stage 5, <code>.sending</code>). 1.5s ease-in-out infinite.</p>
+        <div class="anim-box"><span class="demo-glyph"></span></div>
+      </section>
+
+      <!-- 6. data-float -->
+      <section class="anim-demo" aria-labelledby="demo-float">
+        <h2 id="demo-float">data-float</h2>
+        <p>Result card flying from the database to the app (stage 6, <code>.returned</code>). 2.4s cubic-bezier(.45,.05,.25,1), forwards.</p>
+        <div class="anim-box" style="min-height: 140px;"><span class="demo-float-card">query result</span></div>
+      </section>
+
+      <!-- 7. hw-* (defined in styles.css but currently unused by any page) -->
+      <section class="anim-demo" aria-labelledby="demo-hw">
+        <h2 id="demo-hw">hw-* keyframes (orphaned)</h2>
+        <p>The how-it-works SVG animation keyframes (<code>hw-spin</code>, <code>hw-bub-*</code>, <code>hw-word-out</code>, <code>hw-icon-in</code>, <code>hw-burst</code>, <code>hw-pop</code>, <code>hw-grow</code>, <code>hw-draw</code>) still exist in styles.css section 8b, but no page currently uses them. Kept here as a record; candidates for deletion or revival.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container"><p>&copy; Benjamin Barlow</p></div>
+    </footer>
+  </div>
+
+  <script src="../walkthrough.js?v=20261214"></script>
+  <script>
+    (function () {
+      var toggle = document.getElementById('theme-toggle');
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        if (toggle) {
+          toggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+          toggle.innerHTML = theme === 'dark'
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
+      }
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        });
+      }
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        if (!localStorage.getItem('theme')) { applyTheme(e.matches ? 'dark' : 'light'); }
+      });
+    })();
+  </script>
+</body>
+</html>
