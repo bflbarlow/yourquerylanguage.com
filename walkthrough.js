@@ -57,7 +57,7 @@
                             <div class="browser-url">yourquerylanguage.com/download</div>
                           </div>
                           <div class="browser-body">
-                            <img class="browser-icon" src="images/yourql-appicon.png" alt="" width="256" height="256">
+                            <img class="browser-icon" src="/images/yourql-appicon.png" alt="" width="256" height="256">
                             <div class="browser-title">Download YourQL</div>
                             <div class="browser-sub">Free - macOS/Windows/Linux</div>
                             <div class="download-action">
@@ -102,7 +102,7 @@
 
                         <div class="dock">
                           <div class="dock-icon dock-app">
-                            <img src="images/yourql-appicon.png" alt="" width="256" height="256">
+                            <img src="/images/yourql-appicon.png" alt="" width="256" height="256">
                           </div>
                           <div class="dock-icon dock-icon-plain"></div>
                         </div>
@@ -233,7 +233,7 @@
 
                         <div class="dock">
                           <div class="dock-icon" id="dockYourQL1">
-                            <img src="images/yourql-appicon.png" alt="" width="256" height="256">
+                            <img src="/images/yourql-appicon.png" alt="" width="256" height="256">
                           </div>
                           <div class="dock-icon dock-icon-plain"></div>
                         </div>
@@ -303,7 +303,7 @@
 
                         <div class="dock">
                           <div class="dock-icon" id="dockYourQL">
-                            <img src="images/yourql-appicon.png" alt="" width="256" height="256">
+                            <img src="/images/yourql-appicon.png" alt="" width="256" height="256">
                           </div>
                           <div class="dock-icon dock-icon-plain"></div>
                         </div>
@@ -375,7 +375,7 @@
 
                           <div class="dock">
                             <div class="dock-icon">
-                              <img src="images/yourql-appicon.png" alt="" width="256" height="256">
+                              <img src="/images/yourql-appicon.png" alt="" width="256" height="256">
                             </div>
                             <div class="dock-icon dock-icon-plain"></div>
                           </div>
@@ -470,7 +470,7 @@
 
                           <div class="dock">
                             <div class="dock-icon">
-                              <img src="images/yourql-appicon.png" alt="" width="256" height="256">
+                              <img src="/images/yourql-appicon.png" alt="" width="256" height="256">
                             </div>
                             <div class="dock-icon dock-icon-plain"></div>
                           </div>
@@ -578,7 +578,7 @@
 
                           <div class="dock">
                             <div class="dock-icon">
-                              <img src="images/yourql-appicon.png" alt="" width="256" height="256">
+                              <img src="/images/yourql-appicon.png" alt="" width="256" height="256">
                             </div>
                             <div class="dock-icon dock-icon-plain"></div>
                           </div>

@@ -49,7 +49,7 @@
     '              </div>',
     '            </div>',
     '            <div class="dock">',
-    '              <div class="dock-icon dock-app"><img src="../images/yourql-appicon.png" alt="" width="256" height="256"></div>',
+    '              <div class="dock-icon dock-app"><img src="/images/yourql-appicon.png" alt="" width="256" height="256"></div>',
     '              <div class="dock-icon dock-icon-plain"></div>',
     '            </div>',
     '          </div>',
