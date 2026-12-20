@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<script data-yourql-bridge="1">
+(function () {
+  var NONCE = "";
+  var data = null;
+  var resolveReady;
+  var readyPromise = new Promise(function (res) { resolveReady = res; });
+
+  var api = {
+    version: 1,
+    ready: readyPromise,
+    table: function (name) { return data && data.queries ? data.queries[name] : undefined; },
+    rows: function (name) { return data && data.queries && data.queries[name] ? data.queries[name].rows : []; },
+    column: function (name, col) {
+      if (!data || !data.queries || !data.queries[name]) return [];
+      var q = data.queries[name];
+      var i = q.index ? q.index[col] : undefined;
+      if (i === undefined) return [];
+      return q.rows.map(function (r) { return r[i]; });
+    },
+    // escapeHtml makes a value safe to inject via innerHTML. Pages SHOULD use
+    // this instead of hand-rolling an entity map: a hand-written map is a
+    // frequent source of "unexpected quote" JavaScript syntax errors.
+    escapeHtml: function (v) {
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+  };
+  window.YourQLVizPage = api;
+  // RBS runtime global: the same object under the standard name, so a
+  // portable bundle can read data via window.ReportBundle (report-payload/1).
+  window.ReportBundle = api;
+
+  var filterListeners = [];
+  function notifyFilters() {
+    var f = api.filters || {};
+    for (var i = 0; i < filterListeners.length; i++) {
+      try { filterListeners[i](f, api); } catch (e) {}
+    }
+    try { window.dispatchEvent(new CustomEvent("yourql:filters", { detail: f })); } catch (e) {}
+  }
+  // onFilters(fn) registers a client-side filter handler and (if data is
+  // already present) calls it immediately. This is how a report re-filters the
+  // already-fetched data without re-running SQL.
+  api.onFilters = function (fn) {
+    if (typeof fn !== "function") return;
+    filterListeners.push(fn);
+    if (data) { try { fn(api.filters || {}, api); } catch (e) {} }
+  };
+
+  function apply(payload) {
+    data = payload;
+    api.schema = payload.schema || "report-payload/1";
+    api.version = payload.version || 1;
+    // RBS/1 runtime surface (§6.2): name, bundle, and hash are the standard
+    // fields a portable bundle reads. YourQL also exposes page and
+    // bundle_hash; the standard fields fall back to them so old payloads and
+    // new ones both work.
+    api.page = payload.page;
+    api.name = payload.name || (payload.page && payload.page.name);
+    api.bundle = payload.bundle || api.name;
+    api.bundle_hash = payload.bundle_hash;
+    api.hash = payload.hash || payload.bundle_hash;
+    api.params = payload.params || {};
+    api.filters = payload.filters || {};
+    api.theme = payload.theme;
+    api.run = payload.run;
+    api.queries = payload.queries || {};
+    try {
+      if (payload.theme) document.documentElement.setAttribute("data-theme", payload.theme);
+    } catch (e) {}
+    if (resolveReady) { var r = resolveReady; resolveReady = null; r(api); }
+    try {
+      window.dispatchEvent(new CustomEvent("yourql:ready", { detail: api }));
+    } catch (e) {}
+    notifyFilters();
+  }
+  window.__yourqlApply = apply;
+
+  function post(msg) {
+    try { parent.postMessage(msg, "*"); } catch (e) {}
+  }
+
+  function biggestCanvas() {
+    var best = null, bestArea = 0;
+    var cs = document.querySelectorAll("canvas");
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      var area = (c.width || 0) * (c.height || 0);
+      if (area >= bestArea) { bestArea = area; best = c; }
+    }
+    return best;
+  }
+
+  // Best-effort raster capture: prefer the largest <canvas>, else serialize an
+  // <svg>. Returns a data URL via postMessage, or an error. This never gives
+  // the frame any capability it did not already have.
+  function capturePNG(id) {
+    try {
+      var canvas = biggestCanvas();
+      if (canvas && canvas.toDataURL) {
+        post({ nonce: NONCE, type: "yourql:png-response", id: id, dataUrl: canvas.toDataURL("image/png") });
+        return;
+      }
+      var svg = document.querySelector("svg");
+      if (svg) {
+        var xml = new XMLSerializer().serializeToString(svg);
+        var img = new Image();
+        img.onload = function () {
+          var w = svg.clientWidth || 800;
+          var h = svg.clientHeight || 600;
+          var c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          post({ nonce: NONCE, type: "yourql:png-response", id: id, dataUrl: c.toDataURL("image/png") });
+        };
+        img.onerror = function () { post({ nonce: NONCE, type: "yourql:png-response", id: id, error: "svg capture failed" }); };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+        return;
+      }
+      post({ nonce: NONCE, type: "yourql:png-response", id: id, error: "no canvas or svg found" });
+    } catch (e) {
+      post({ nonce: NONCE, type: "yourql:png-response", id: id, error: String(e) });
+    }
+  }
+
+  window.addEventListener("message", function (ev) {
+    var m = ev.data;
+    if (!m) return;
+    // Embedded mode bakes a per-render NONCE; require it. A hosted shell
+    // (RBS §6.2 fallback, data injected as an element) carries no nonce, so
+    // trust only the parent frame as the message source.
+    if (NONCE) { if (m.nonce !== NONCE) return; }
+    else if (ev.source !== window.parent) return;
+    if (m.type === "yourql:data") apply(m.payload);
+    else if (m.type === "yourql:filters") { api.filters = m.filters || {}; notifyFilters(); }
+    else if (m.type === "yourql:png-request") capturePNG(m.id);
+  });
+
+  function reportError(msg) {
+    try {
+      parent.postMessage({ nonce: NONCE, type: "yourql:iframe:error", message: String(msg) }, "*");
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (e) {
+    var m = e && (e.message || (e.error && e.error.message));
+    if (!m && e && e.error) { try { m = String(e.error); } catch (_) {} }
+    var loc = (e && e.filename) ? (" @ " + e.filename + ":" + e.lineno + ":" + e.colno) : "";
+    var stack = (e && e.error && e.error.stack) ? ("\n" + e.error.stack) : "";
+    reportError((m || "script error") + loc + stack);
+  });
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e && e.reason;
+    var rm = r && (r.message || r.stack) ? (r.message || r.stack) : String(r);
+    reportError("Unhandled rejection: " + rm);
+  });
+
+  // RBS §6.2 server-side fallback: a host MAY deliver the payload as a
+  // <script type="application/json" id="report-payload"> element instead of
+  // inlining or postMessaging it. A hosted shell has no other data source, so
+  // read the element if present. The element may be injected before or after
+  // this script, so try now and again on DOMContentLoaded.
+  var elementLoaded = false;
+  function loadReportPayloadElement() {
+    if (elementLoaded) return;
+    var el = null;
+    try { el = document.getElementById("report-payload"); } catch (e) {}
+    if (!el) return;
+    var txt = el.textContent || "";
+    if (!txt.replace(/\s/g, "")) return;
+    try { apply(JSON.parse(txt)); elementLoaded = true; }
+    catch (e) { reportError("report-payload parse failed: " + (e && e.message ? e.message : e)); }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", loadReportPayloadElement);
+  }
+  loadReportPayloadElement();
+
+  __yourqlApply({"schema":"report-payload/1","version":1,"bundle":"Language Reach \u0026 Dominance","name":"Language Reach \u0026 Dominance","hash":"rbs1:a92461a3042fe150163e3193693d85e9b43856510805dfbc2de11a20cfead4c0","page":{"id":28,"name":"Language Reach \u0026 Dominance","description":"Neo-brutalist infographic on African language reach and dominance: which languages span the most countries versus which carry huge speaker counts in a single country, the speaker-count long tail, and family-level fragmentation and geographic spread."},"bundle_hash":"sha256:717ca7613949db9a916e1204316b286eccf3ecb2aabea13f16b4383988f2af11","params":{},"filters":{},"theme":"light","run":{"id":0,"started_at":"2026-12-20T21:05:56Z","duration_ms":56,"row_count":576},"queries":{"country_stats":{"columns":["country","languages","speakers"],"rows":[["Cameroon",95,57992612],["Congo",79,109436900],["Nigeria",73,228056100],["Sudan",40,153136200],["Burkina Faso",36,94832060],["Ghana",34,131188900],["Namibia",24,17664220],["Chad",24,164297630],["South Sudan",23,9728000],["Mali",22,81193000],["Angola",22,36591800],["Zambia",21,19318400],["South Africa",21,85389500],["Ivory Coast",18,23153050],["Zimbabwe",17,65123000],["Niger",17,127020100],["Central African Republic",17,3171120],["Ethiopia",16,148447440],["Botswana",15,20547400],["Togo",13,63713000],["Benin",13,104044000],["Mozambique",12,41569000],["Kenya",11,153309680],["Guinea",10,108862000],["Uganda",9,20079000],["Tanzania",9,171081000],["Senegal",7,65864000],["Sierra Leone",5,5360000],["Equatorial Guinea",5,20208000],["Somalia",4,209009900],["Morocco",4,172300000],["Malawi",4,20003000],["Lesotho",4,18820000],["Gabon",4,2066000],["Eritrea",4,15060000],["Mauritania",3,154600530],["Djibouti",3,176937940],["Algeria",3,166003000],["Rwanda",2,20300000],["Mauritius",2,1165300],["Libya",2,150130000],["Gambia",2,44600000],["Comoros",2,151100000],["Cape Verde",2,17871000],["Tunisia",1,150000000],["Seychelles",1,73000],["Madagascar",1,18000000],["Liberia",1,910000],["Eswatini",1,3700000],["Egypt",1,150000000],["Burundi",1,13000000]],"index":{"country":0,"languages":1,"speakers":2},"row_count":51,"truncated":false},"family_stats":{"columns":["family","languages","speakers","countries","speakers_per_language"],"rows":[["Niger–Congo",383,1353163982,41,3533065.227154047],["Nilo-Saharan",70,111091000,19,1587014.2857142857],["Afroasiatic",17,2369939800,19,139408223.52941176],["Ubangian",6,1590000,3,265000],["Kxʼa",4,107500,4,26875],["Khoe–Kwadi",4,259500,5,64875],["Indo-European",4,101665300,9,25416325],["Afro-Asiatic",4,714300,2,178575],["French",2,1173000,2,586500],["English",2,866000,2,433000],["Arabic-based",2,350000,3,175000],["Tuu",1,5000,2,5000],["Portuguese",1,871000,1,871000],["Mande",1,230000,1,230000],["Language",1,400,1,400],["Kongo-based",1,26000000,1,26000000],["Austronesian",1,18000000,1,18000000]],"index":{"countries":3,"family":0,"languages":1,"speakers":2,"speakers_per_language":4},"row_count":17,"truncated":false},"language_reach":{"columns":["language","countries","speakers","home_country","country_list"],"rows":[["Arabic",12,1800000000,"Algeria","Algeria,Chad,Comoros,Djibouti,Egypt,Libya,Mauritania,Morocco,Somalia,Sudan,Tanzania,Tunisia"],["Fulani",10,440000000,"Benin","Benin,Burkina Faso,Cameroon,Gambia,Ghana,Guinea,Mali,Nigeria,Niger,Senegal"],["Mooré",8,108000000,"Benin","Burkina Faso,Benin,Ivory Coast,Ghana,Mali,Togo,Niger,Senegal"],["Soninke",8,29900000,"Burkina Faso","Mauritania,Mali,Senegal,Gambia,Burkina Faso,Ghana,Guinea,Ivory Coast"],["Gourmanché",6,9000000,"Benin","Benin,Burkina Faso,Ghana,Niger,Nigeria,Togo"],["Lozi",6,4350000,"Angola","Angola,Botswana,Namibia,South Africa,Zambia,Zimbabwe"],["Portuguese",5,85000000,"Angola","Angola,Cape Verde,Guinea,Equatorial Guinea,Mozambique"],["Swahili",5,26500000,"Congo","Tanzania,Kenya,Uganda,Rwanda,Congo"],["Bariba",5,6600000,"Benin","Benin,Burkina Faso,Niger,Nigeria,Togo"],["Mampruli",5,1150000,"Burkina Faso","Burkina Faso,Ghana,Ivory Coast,Mali,Togo"],["Khwe",5,40000,"Angola","Namibia,Angola,Botswana,South Africa,Zambia"],["Somali",4,109689700,"Djibouti","Somalia,Djibouti,Ethiopia,Kenya"],["Kanuri",4,38400000,"Cameroon","Cameroon,Chad,Niger,Nigeria"],["Xhosa",4,38000000,"Botswana","South Africa,Zimbabwe,Botswana,Lesotho"],["Tswana",4,34800000,"Botswana","Botswana,South Africa,Zimbabwe,Namibia"],["Tsonga or Xitsonga",4,25900000,"Eswatini","South Africa,Zimbabwe,Mozambique,Eswatini"],["Zarma",4,24000000,"Burkina Faso","Niger,Mali,Burkina Faso,Nigeria"],["Fang",4,6004000,"Cameroon","Equatorial Guinea,Gabon,Congo,Cameroon"],["Tonga",4,3495000,"Malawi","Zimbabwe,Zambia,Mozambique,Malawi"],["Mbukushu",4,380000,"Angola","Namibia,Angola,Botswana,Zambia"],["Yulu",4,52000,"Central African Republic","Central African Republic,Congo,South Sudan,Sudan"],["Oromo",3,185359500,"Ethiopia","Ethiopia,Kenya,Somalia"],["Hausa",3,162000000,"Ghana","Nigeria,Ghana,Niger"],["Yoruba",3,135000000,"Benin","Nigeria,Benin,Togo"],["Tumbuka",3,21300000,"Malawi","Malawi,Tanzania,Zambia"],["Sesotho",3,16800000,"Lesotho","Lesotho,South Africa,Zimbabwe"],["Sotho",3,16800000,"Lesotho","Lesotho,South Africa,Zimbabwe"],["Bemba",3,16400000,"Congo","Zambia,Congo,Tanzania"],["Afar",3,15000000,"Djibouti","Ethiopia,Djibouti,Eritrea"],["Sena",3,14345000,"Malawi","Zimbabwe,Malawi,Mozambique"],["Dyula",3,7800000,"Burkina Faso","Burkina Faso,Mali,Ivory Coast"],["Venda",3,6500000,"Mozambique","South Africa,Zimbabwe,Mozambique"],["Zande",3,5400000,"Central African Republic","Congo,Central African Republic,South Sudan"],["Dagaare",3,3900000,"Burkina Faso","Burkina Faso,Ghana,Ivory Coast"],["Bono",3,3000000,"Ghana","Ghana,Ivory Coast,Nigeria"],["Kissi",3,2730000,"Guinea","Guinea,Liberia,Sierra Leone"],["Nsenga",3,1800000,"Mozambique","Zambia,Mozambique,Zimbabwe"],["Bissa",3,1770000,"Burkina Faso","Burkina Faso,Ghana,Togo"],["Central Banda",3,1740000,"Central African Republic","Central African Republic,Congo,South Sudan"],["Dendi",3,1320000,"Benin","Benin,Niger,Nigeria"],["Moba",3,1320000,"Burkina Faso","Burkina Faso,Ghana,Togo"],["Limba",3,1042200,"Cameroon","Cameroon,Guinea,Sierra Leone"],["Herero",3,750000,"Angola","Namibia,Botswana,Angola"],["Kunda",3,480000,"Mozambique","Zimbabwe,Zambia,Mozambique"],["Teda",3,390000,"Chad","Chad,Libya,Niger"],["Kusaal",3,363000,"Burkina Faso","Burkina Faso,Ghana,Togo"],["Dciriku",3,246000,"Angola","Namibia,Botswana,Angola"],["Bube",3,204000,"Cameroon","Equatorial Guinea,Gabon,Cameroon"],["Kuhane",3,135000,"Botswana","Namibia,Botswana,Zambia"],["Ekoka ǃKung",3,49500,"Angola","South Africa,Namibia,Angola"],["Komo",3,30000,"Ethiopia","Sudan,South Sudan,Ethiopia"],["Berber",2,32000000,"Algeria","Morocco,Algeria"],["Tigrinya",2,19400000,"Eritrea","Eritrea,Ethiopia"],["Kongo",2,18000000,"Angola","Angola,Congo"],["Shona",2,16800000,"Mozambique","Zimbabwe,Mozambique"],["Afrikaans",2,14400000,"Namibia","Namibia,South Africa"],["Chewa",2,14000000,"Malawi","Malawi,Zimbabwe"],["Kalenjin",2,13200000,"Kenya","Kenya,Uganda"],["Hassaniya Arabic",2,10400000,"Mali","Mali,Morocco"],["Luo",2,8400000,"Kenya","Kenya,Tanzania"],["Susu",2,7200000,"Guinea","Guinea,Sierra Leone"],["Nuer",2,3400000,"Ethiopia","South Sudan,Ethiopia"],["Lugbara",2,3200000,"Congo","Uganda,Congo"],["Ovambo",2,2882000,"Angola","Angola,Namibia"],["Abron",2,2786000,"Ghana","Ghana,Ivory Coast"],["Tshivenda",2,2600000,"South Africa","South Africa,Zimbabwe"],["Dagbani",2,2400000,"Ghana","Ghana,Togo"],["Spanish",2,2200000,"Equatorial Guinea","Equatorial Guinea,Morocco"],["Konkomba",2,1840000,"Ghana","Ghana,Togo"],["Ndonga",2,1620000,"Angola","Namibia,Angola"],["Fur",2,1580000,"Chad","Chad,Sudan"],["Ronga",2,1440000,"Mozambique","Mozambique,South Africa"],["Daza",2,1400000,"Chad","Chad,Niger"],["Kuranko",2,1340000,"Guinea","Guinea,Sierra Leone"],["Kwanyama",2,1340000,"Angola","Namibia,Angola"],["Farefare",2,1320000,"Burkina Faso","Burkina Faso,Ghana"],["Mbandja",2,1080000,"Central African Republic","Congo,Central African Republic"],["Kulango",2,940000,"Ghana","Ghana,Ivory Coast"],["Zaghawa",2,900000,"Chad","Chad,Sudan"],["Bamum",2,840000,"Cameroon","Cameroon,Nigeria"],["Masalit",2,820000,"Chad","Chad,Sudan"],["Ntcham",2,780000,"Ghana","Ghana,Togo"],["Berta",2,760000,"Ethiopia","Sudan,Ethiopia"],["Lala-Bisa",2,700000,"Congo","Zambia,Congo"],["Bobo",2,680000,"Burkina Faso","Burkina Faso,Mali"],["Massa",2,680000,"Cameroon","Cameroon,Chad"],["Bomu",2,640000,"Burkina Faso","Burkina Faso,Mali"],["Ma'di",2,620000,"South Sudan","Uganda,South Sudan"],["Bembe",2,600000,"Congo","Congo,Tanzania"],["Kasena",2,500000,"Burkina Faso","Burkina Faso,Ghana"],["Samo",2,460000,"Burkina Faso","Burkina Faso,Mali"],["Senara",2,420000,"Burkina Faso","Burkina Faso,Mali"],["Lamba",2,400000,"Congo","Zambia,Congo"],["Ngangam",2,400000,"Benin","Benin,Togo"],["South Banda",2,400000,"Central African Republic","Central African Republic,Congo"],["Southern Birifor",2,380000,"Ghana","Ghana,Ivory Coast"],["Kunama",2,360000,"Eritrea","Eritrea,Ethiopia"],["Saho",2,360000,"Eritrea","Eritrea,Ethiopia"],["Amdang",2,340000,"Chad","Chad,Sudan"],["Tadaksahak",2,340000,"Mali","Mali,Niger"],["Gumuz",2,320000,"Ethiopia","Ethiopia,Sudan"],["Kwangali",2,304000,"Angola","Namibia,Angola"],["Boko",2,300000,"Benin","Benin,Nigeria"],["Bole",2,254000,"Congo","Nigeria,Congo"],["Jagham",2,240000,"Cameroon","Cameroon,Nigeria"],["Busa",2,220000,"Benin","Benin,Nigeria"],["Ndrulo",2,220000,"Congo","Uganda,Congo"],["Avokaya",2,200000,"Congo","South Sudan,Congo"],["Talni",2,200000,"Burkina Faso","Burkina Faso,Ghana"],["Nafanan",2,178000,"Ghana","Ghana,Ivory Coast"],["Humburi Senni",2,162000,"Burkina Faso","Burkina Faso,Mali"],["Yamba",2,160000,"Cameroon","Cameroon,Nigeria"],["Baka",2,120000,"Congo","South Sudan,Congo"],["Yeyi",2,110000,"Botswana","Namibia,Botswana"],["Bitare",2,104000,"Cameroon","Cameroon,Nigeria"],["Nubi",2,100000,"Kenya","Uganda,Kenya"],["Nzakara",2,100000,"Central African Republic","Central African Republic,Congo"],["Wali",2,94000,"Ghana","Ghana,Sudan"],["Keliko",2,85000,"Congo","South Sudan,Congo"],["Kwambi",2,66000,"Angola","Namibia,Angola"],["Bassari",2,62000,"Guinea","Guinea,Senegal"],["Aka",2,60000,"Central African Republic","Central African Republic,Congo"],["Nabit",2,60000,"Burkina Faso","Burkina Faso,Ghana"],["Wushi",2,54000,"Cameroon","Cameroon,Nigeria"],["Mündü",2,52000,"Congo","South Sudan,Congo"],["Zemba",2,50000,"Angola","Angola,Namibia"],["Mashi",2,44000,"Angola","Zambia,Angola"],["Uduk",2,44000,"South Sudan","Sudan,South Sudan"],["Yobe",2,44000,"Benin","Benin,Togo"],["Opuo",2,40000,"Ethiopia","Ethiopia,South Sudan"],["Phuthi",2,40000,"Lesotho","Lesotho,South Africa"],["Sekele",2,40000,"Angola","Namibia,Angola"],["Aiki",2,38000,"Central African Republic","Chad,Central African Republic"],["Fwe",2,30000,"Namibia","Namibia,Zambia"],["Otank",2,30000,"Cameroon","Cameroon,Nigeria"],["Kele",2,28000,"Congo","Congo,Gabon"],["Iceve-Maci",2,24000,"Cameroon","Cameroon,Nigeria"],["Kyenga",2,24000,"Benin","Benin,Nigeria"],["Evant",2,20000,"Cameroon","Cameroon,Nigeria"],["Bomitaba",2,19600,"Central African Republic","Congo,Central African Republic"],["Dogoso",2,18000,"Burkina Faso","Burkina Faso,Ivory Coast"],["Naro",2,18000,"Botswana","Botswana,Namibia"],["Lorhon",2,16000,"Burkina Faso","Burkina Faso,Ivory Coast"],["West Banda",2,15000,"Central African Republic","Central African Republic,South Sudan"],["Kantosi",2,12600,"Burkina Faso","Burkina Faso,Ghana"],["ǂKxʼaoǁʼae",2,10000,"Botswana","Namibia,Botswana"],["Juǀʼhoan",2,8000,"Botswana","Namibia,Botswana"],["Kamara",2,6000,"Burkina Faso","Burkina Faso,Ghana"],["Naki",2,6000,"Cameroon","Cameroon,Nigeria"],["Dzodinka",2,5200,"Cameroon","Cameroon,Nigeria"],["Taa",2,5000,"Botswana","Botswana,Namibia"],["Jukun Takum",2,4800,"Cameroon","Cameroon,Nigeria"],["Iyive",2,4000,"Cameroon","Cameroon,Nigeria"],["Totela",2,2440,"Namibia","Namibia,Zambia"],["Aja",2,400,"Central African Republic","South Sudan,Central African Republic"],["Lingala",1,42000000,"Congo","Congo"],["Amharic",1,35000000,"Ethiopia","Ethiopia"],["Igbo",1,31000000,"Nigeria","Nigeria"],["Kituba",1,26000000,"Congo","Congo"],["Malagasy",1,18000000,"Madagascar","Madagascar"],["Kinyarwanda",1,15000000,"Rwanda","Rwanda"],["Kirundi",1,13000000,"Burundi","Burundi"],["Mossi",1,12000000,"Burkina Faso","Burkina Faso"],["Zulu",1,12000000,"South Africa","South Africa"],["Akan",1,8900000,"Ghana","Ghana"],["Gikuyu",1,8100000,"Kenya","Kenya"],["Wolof",1,7100000,"Senegal","Senegal"],["Umbundu",1,7000000,"Angola","Angola"],["Luhya",1,6800000,"Kenya","Kenya"],["Ibibio",1,6300000,"Nigeria","Nigeria"],["Tshiluba",1,6300000,"Congo","Congo"],["Luganda",1,5600000,"Uganda","Uganda"],["Tiv",1,5200000,"Nigeria","Nigeria"],["Nigerian Pidgin",1,4700000,"Nigeria","Nigeria"],["Northern Sotho",1,4700000,"South Africa","South Africa"],["Sepedi",1,4700000,"South Africa","South Africa"],["Maninka",1,4600000,"Nigeria","Nigeria"],["Dinka",1,4238400,"South Sudan","South Sudan"],["Bambara",1,4200000,"Mali","Mali"],["Anaang",1,2900000,"Nigeria","Nigeria"],["Masaba",1,2700000,"Kenya","Kenya"],["Northern Ndebele",1,2600000,"Zimbabwe","Zimbabwe"],["Kassonke",1,2500000,"Mali","Mali"],["Izon",1,2400000,"Nigeria","Nigeria"],["Ndau",1,2400000,"Zimbabwe","Zimbabwe"],["Fon",1,2300000,"Benin","Benin"],["Swazi",1,2300000,"South Africa","South Africa"],["Ebira",1,2200000,"Nigeria","Nigeria"],["Mandinka",1,2100000,"Senegal","Senegal"],["Gwari",1,1840000,"Nigeria","Nigeria"],["Nupe",1,1800000,"Nigeria","Nigeria"],["Kimbundu",1,1700000,"Angola","Angola"],["Igala",1,1600000,"Nigeria","Nigeria"],["Eton",1,1500000,"Cameroon","Cameroon"],["Bukusu",1,1400000,"Kenya","Kenya"],["Tswa",1,1200000,"Mozambique","Mozambique"],["Chopi",1,1100000,"Mozambique","Mozambique"],["Comorian",1,1100000,"Comoros","Comoros"],["Mauritian Creole",1,1100000,"Mauritius","Mauritius"],["Ndebele",1,1100000,"South Africa","South Africa"],["Southern Ndebele",1,1100000,"South Africa","South Africa"],["Dangme",1,1020000,"Ghana","Ghana"],["Lobedu",1,1000000,"South Africa","South Africa"],["Songhoyboro Ciine",1,946000,"Niger","Niger"],["Kanembu",1,880000,"Chad","Chad"],["Tyap",1,875000,"Nigeria","Nigeria"],["Cape Verdean Creole",1,871000,"Cape Verde","Cape Verde"],["Bulu",1,860000,"Cameroon","Cameroon"],["Cebaara",1,860000,"Ivory Coast","Ivory Coast"],["Krio",1,860000,"Sierra Leone","Sierra Leone"],["Lendu",1,760000,"Congo","Congo"],["Tetela",1,760000,"Congo","Congo"],["Ga",1,745000,"Ghana","Ghana"],["Minyanka",1,740000,"Mali","Mali"],["Mangbetu",1,662000,"Congo","Congo"],["Shi",1,660000,"Congo","Congo"],["Twi",1,630000,"Ghana","Ghana"],["Jju",1,600000,"Nigeria","Nigeria"],["Ewondo",1,580000,"Cameroon","Cameroon"],["Maba",1,570000,"Chad","Chad"],["Tsotsitaal and Camtho, aka Iscamtho",1,500000,"South Africa","South Africa"],["Yemba",1,500000,"Cameroon","Cameroon"],["Aringa",1,495000,"Uganda","Uganda"],["Nyungwe",1,490000,"Mozambique","Mozambique"],["Supyire",1,460000,"Mali","Mali"],["Lega",1,450000,"Congo","Congo"],["Kita Maninka",1,449000,"Mali","Mali"],["Koyraboro Senni",1,430000,"Mali","Mali"],["Mongo",1,400000,"Congo","Congo"],["Bade",1,360000,"Nigeria","Nigeria"],["Ghomalaʼ",1,350000,"Cameroon","Cameroon"],["Adara",1,300000,"Nigeria","Nigeria"],["Bacama",1,300000,"Nigeria","Nigeria"],["Hyam",1,300000,"Nigeria","Nigeria"],["Nyaneka",1,300000,"Angola","Angola"],["Saya",1,300000,"Niger","Niger"],["Kalabari",1,258000,"Nigeria","Nigeria"],["Jarawa",1,250000,"Nigeria","Nigeria"],["Juba Arabic",1,250000,"South Sudan","South Sudan"],["Ngiemboon",1,250000,"Cameroon","Cameroon"],["Bangi",1,240000,"Congo","Congo"],["Nso",1,240000,"Cameroon","Cameroon"],["Bozo",1,230000,"Mali","Mali"],["Budza",1,230000,"Congo","Congo"],["Moru",1,230000,"South Sudan","South Sudan"],["Yela-Kela",1,213000,"Congo","Congo"],["Kom",1,210000,"Cameroon","Cameroon"],["Medumba",1,210000,"Cameroon","Cameroon"],["Khoekhoe",1,200000,"Namibia","Namibia"],["Koyra Chiini",1,200000,"Mali","Mali"],["Lia-Ntomba",1,200000,"Congo","Congo"],["Marka",1,190000,"Burkina Faso","Burkina Faso"],["Yalunka",1,181000,"Guinea","Guinea"],["Jur Modo",1,180000,"South Sudan","South Sudan"],["Kukelle",1,180000,"Nigeria","Nigeria"],["Buli",1,170000,"Ghana","Ghana"],["Bushong",1,160000,"Congo","Congo"],["Kele-Foma",1,160000,"Congo","Congo"],["Jahanka",1,150000,"Guinea","Guinea"],["Koro Wachi",1,150000,"Nigeria","Nigeria"],["Ngombe",1,150000,"Congo","Congo"],["Nkumbi",1,150000,"Angola","Angola"],["Nyanga",1,150000,"Congo","Congo"],["Tembo",1,150000,"Congo","Congo"],["Nancere",1,144000,"Chad","Chad"],["Feʼfeʼ",1,140000,"Cameroon","Cameroon"],["Suba",1,140000,"Kenya","Kenya"],["Tagwana",1,140000,"Ivory Coast","Ivory Coast"],["Lenje",1,130000,"Zambia","Zambia"],["Limbum",1,130000,"Cameroon","Cameroon"],["Nateni",1,110000,"Benin","Benin"],["Suba-Simbiti",1,110000,"Tanzania","Tanzania"],["Tegali",1,110000,"Sudan","Sudan"],["Tikar",1,110000,"Cameroon","Cameroon"],["Ila",1,106000,"Zambia","Zambia"],["Fut",1,100000,"Cameroon","Cameroon"],["Koalib",1,100000,"Sudan","Sudan"],["Mada",1,100000,"Nigeria","Nigeria"],["Nambya",1,100000,"Zimbabwe","Zimbabwe"],["Ngiti",1,100000,"Congo","Congo"],["Wapan",1,100000,"Nigeria","Nigeria"],["Djimini",1,96000,"Ivory Coast","Ivory Coast"],["Omi",1,91000,"Congo","Congo"],["Oku",1,87000,"Cameroon","Cameroon"],["Ngiri",1,80000,"Congo","Congo"],["Moro",1,79000,"Sudan","Sudan"],["Idun",1,78000,"Nigeria","Nigeria"],["Kadugli",1,75000,"Sudan","Sudan"],["Sakata",1,75000,"Congo","Congo"],["Hun-Saare",1,73000,"Nigeria","Nigeria"],["Ngwe",1,73000,"Cameroon","Cameroon"],["Seychellois Creole",1,73000,"Seychelles","Seychelles"],["Southeast Ijo",1,72000,"Nigeria","Nigeria"],["Kuvale",1,70000,"Angola","Angola"],["Nyankpa",1,70000,"Nigeria","Nigeria"],["Losengo",1,67000,"Congo","Congo"],["Kgalagadi",1,65400,"Botswana","Botswana"],["Bhojpuri",1,65300,"Mauritius","Mauritius"],["Beli",1,65000,"South Sudan","South Sudan"],["Mbe",1,65000,"Nigeria","Nigeria"],["Mono",1,65000,"Congo","Congo"],["Tagdal",1,65000,"Niger","Niger"],["Ngomba",1,63000,"Cameroon","Cameroon"],["Bala",1,60000,"Congo","Congo"],["Mbati",1,60000,"Central African Republic","Central African Republic"],["Nyarafolo",1,60000,"Ivory Coast","Ivory Coast"],["Krongo",1,54000,"Sudan","Sudan"],["Ngombale",1,53500,"Cameroon","Cameroon"],["Hendo",1,50000,"Congo","Congo"],["Nanerigé",1,50000,"Burkina Faso","Burkina Faso"],["Ngaʼka",1,50000,"Cameroon","Cameroon"],["Noni",1,50000,"Cameroon","Cameroon"],["Numana",1,50000,"Nigeria","Nigeria"],["Suku",1,50000,"Congo","Congo"],["Kwala",1,45000,"Congo","Congo"],["Gendza",1,43000,"Congo","Congo"],["Kar",1,40000,"Burkina Faso","Burkina Faso"],["Kurama",1,40000,"Nigeria","Nigeria"],["Laro",1,40000,"Sudan","Sudan"],["Nkutu",1,40000,"Congo","Congo"],["Rigwe",1,40000,"Niger","Niger"],["Babanki",1,39000,"Cameroon","Cameroon"],["Ngile",1,39000,"Sudan","Sudan"],["Sucite",1,38000,"Burkina Faso","Burkina Faso"],["Mmen",1,35000,"Cameroon","Cameroon"],["Ninzo",1,35000,"Nigeria","Nigeria"],["Esimbi",1,34800,"Cameroon","Cameroon"],["Soli",1,34000,"Zambia","Zambia"],["Tiro",1,34000,"Sudan","Sudan"],["Noon",1,33000,"Senegal","Senegal"],["Oluʼbo",1,33000,"South Sudan","South Sudan"],["Sinyar",1,33000,"Chad","Chad"],["Munka",1,31000,"Cameroon","Cameroon"],["Mfumte",1,30700,"Cameroon","Cameroon"],["Atsam",1,30000,"Nigeria","Nigeria"],["Kuba",1,30000,"Congo","Congo"],["Syer-Tenyer",1,30000,"Burkina Faso","Burkina Faso"],["Bambalang",1,29000,"Cameroon","Cameroon"],["Tagoi",1,29000,"Sudan","Sudan"],["Mendankwe-Nkwen",1,28000,"Cameroon","Cameroon"],["Aghem",1,27000,"Cameroon","Cameroon"],["Siwu",1,27000,"Ghana","Ghana"],["Vengo",1,27000,"Cameroon","Cameroon"],["Yangere",1,27000,"Central African Republic","Central African Republic"],["Asoa",1,26000,"Congo","Congo"],["Barambu",1,26000,"Congo","Congo"],["Ki",1,26000,"Cameroon","Cameroon"],["Kusu",1,26000,"Congo","Congo"],["Lele",1,26000,"Congo","Congo"],["Baba",1,25000,"Cameroon","Cameroon"],["Batu",1,25000,"Nigeria","Nigeria"],["Gyong",1,25000,"Nigeria","Nigeria"],["Katla",1,25000,"Sudan","Sudan"],["Mbessa",1,25000,"Cameroon","Cameroon"],["Nsei",1,25000,"Cameroon","Cameroon"],["Pinyin",1,25000,"Cameroon","Cameroon"],["Bolon",1,23000,"Burkina Faso","Burkina Faso"],["Bomboma",1,23000,"Congo","Congo"],["Ndombe",1,22300,"Angola","Angola"],["Bongo",1,21000,"South Sudan","South Sudan"],["Bum",1,21000,"Cameroon","Cameroon"],["Pambia",1,21000,"Congo","Congo"],["Tasawaq",1,21000,"Niger","Niger"],["Acheron",1,20000,"Sudan","Sudan"],["Bamwe",1,20000,"Congo","Congo"],["Doghose",1,20000,"Burkina Faso","Burkina Faso"],["Mengaka",1,20000,"Cameroon","Cameroon"],["Awing",1,19000,"Cameroon","Cameroon"],["Ligbi",1,19000,"Ghana","Ghana"],["Mankon",1,19000,"Cameroon","Cameroon"],["Kabalai",1,18000,"Chad","Chad"],["Tsamai",1,18000,"Ethiopia","Ethiopia"],["Fanji",1,17000,"Cameroon","Cameroon"],["Kanga",1,17000,"Sudan","Sudan"],["Otoro",1,17000,"Sudan","Sudan"],["Sengele",1,17000,"Congo","Congo"],["Simaa",1,17000,"Zambia","Zambia"],["Tumtum",1,17000,"Sudan","Sudan"],["Furu",1,16000,"Congo","Congo"],["Kresh",1,16000,"South Sudan","South Sudan"],["Ngbundu",1,16000,"Congo","Congo"],["Isu",1,15000,"Cameroon","Cameroon"],["Kim",1,15000,"Chad","Chad"],["Kisi",1,15000,"Tanzania","Tanzania"],["Kwama",1,15000,"Ethiopia","Ethiopia"],["Lumun",1,15000,"Sudan","Sudan"],["Mbuko",1,15000,"Cameroon","Cameroon"],["Sukur",1,15000,"Nigeria","Nigeria"],["Bangolan",1,14000,"Cameroon","Cameroon"],["Ik",1,14000,"Uganda","Uganda"],["Mesaka",1,14000,"Cameroon","Cameroon"],["Ngelima",1,14000,"Congo","Congo"],["Logol",1,13000,"Sudan","Sudan"],["Wongo",1,13000,"Congo","Congo"],["Bamukumbit",1,12000,"Cameroon","Cameroon"],["Bongili",1,12000,"Congo","Congo"],["Zhire",1,11000,"Nigeria","Nigeria"],["Bamali",1,10800,"Cameroon","Cameroon"],["Binza",1,10000,"Congo","Congo"],["Buyu",1,10000,"Congo","Congo"],["Karanga",1,10000,"Chad","Chad"],["Mbili-Mbui",1,10000,"Cameroon","Cameroon"],["Ndaʼndaʼ",1,10000,"Cameroon","Cameroon"],["Ndemli",1,10000,"Cameroon","Cameroon"],["Pande",1,8870,"Central African Republic","Central African Republic"],["Dengese",1,8600,"Congo","Congo"],["Bwela",1,8400,"Congo","Congo"],["Ombo",1,8400,"Congo","Congo"],["Piti",1,8100,"Niger","Niger"],["Bomboli–Bozaba",1,8000,"Congo","Congo"],["Ndolo",1,8000,"Congo","Congo"],["Palaka",1,8000,"Ivory Coast","Ivory Coast"],["Viemo",1,8000,"Burkina Faso","Burkina Faso"],["Weh",1,8000,"Cameroon","Cameroon"],["Surbakhal",1,7900,"Chad","Chad"],["Saari",1,7600,"Cameroon","Cameroon"],["Bina",1,7000,"Nigeria","Nigeria"],["Hõne",1,7000,"Nigeria","Nigeria"],["Kyoli",1,7000,"Nigeria","Nigeria"],["Hanga",1,6800,"Ghana","Ghana"],["Keiga",1,6100,"Sudan","Sudan"],["Dzando",1,6000,"Congo","Congo"],["Mbamba Bay",1,6000,"Tanzania","Tanzania"],["Pichinglis",1,6000,"Equatorial Guinea","Equatorial Guinea"],["Manta",1,5300,"Cameroon","Cameroon"],["Amira",1,5100,"Sudan","Sudan"],["Tegem",1,5100,"Sudan","Sudan"],["Ambele",1,5000,"Cameroon","Cameroon"],["Caka",1,5000,"Cameroon","Cameroon"],["Laimbue",1,5000,"Cameroon","Cameroon"],["Marfa",1,5000,"Chad","Chad"],["Ngando",1,5000,"Central African Republic","Central African Republic"],["Oruma",1,5000,"Nigeria","Nigeria"],["Biseni",1,4800,"Nigeria","Nigeria"],["Baca",1,4500,"Cameroon","Cameroon"],["Nkoroo",1,4500,"Nigeria","Nigeria"],["Samwe",1,4500,"Burkina Faso","Burkina Faso"],["Shanjo",1,4400,"Zambia","Zambia"],["Loki",1,4200,"Congo","Congo"],["Heiban",1,4000,"Sudan","Sudan"],["Menyam",1,4000,"Cameroon","Cameroon"],["Konni",1,3800,"Ghana","Ghana"],["Bebe",1,3600,"Cameroon","Cameroon"],["Okodia",1,3600,"Nigeria","Nigeria"],["Kemezung",1,3540,"Cameroon","Cameroon"],["Shwai",1,3500,"Sudan","Sudan"],["Morokodo",1,3400,"South Sudan","South Sudan"],["Luyana",1,3380,"Zambia","Zambia"],["Tima",1,3300,"Sudan","Sudan"],["Beba",1,3000,"Cameroon","Cameroon"],["Bonjo",1,3000,"Congo","Congo"],["Korandje",1,3000,"Algeria","Algeria"],["Koshin",1,3000,"Cameroon","Cameroon"],["Kuk",1,3000,"Cameroon","Cameroon"],["Londo",1,3000,"Congo","Congo"],["Menchum",1,3000,"Cameroon","Cameroon"],["Ngondi",1,3000,"Congo","Congo"],["Tondi Songway Kiini",1,3000,"Mali","Mali"],["Vori",1,3000,"Nigeria","Nigeria"],["Fungor",1,2700,"Sudan","Sudan"],["Tocho",1,2700,"Sudan","Sudan"],["Ipulo",1,2500,"Cameroon","Cameroon"],["Tulishi",1,2500,"Sudan","Sudan"],["Kwangwa",1,2400,"Zambia","Zambia"],["Bambassi",1,2300,"Ethiopia","Ethiopia"],["Balo",1,2200,"Cameroon","Cameroon"],["Jiba",1,2000,"Nigeria","Nigeria"],["Zhoa",1,2000,"Cameroon","Cameroon"],["Kendeje",1,1900,"Chad","Chad"],["Gǀui",1,1500,"Botswana","Botswana"],["Mbəʼ",1,1500,"Cameroon","Cameroon"],["Talodi",1,1500,"Sudan","Sudan"],["Chung",1,1400,"Cameroon","Cameroon"],["Jelkung",1,1300,"Chad","Chad"],["Saba",1,1300,"Chad","Chad"],["Besme",1,1200,"Chad","Chad"],["Werni",1,1100,"Sudan","Sudan"],["Ambo",1,1000,"Nigeria","Nigeria"],["Buru–Angwe",1,1000,"Nigeria","Nigeria"],["Kwaʼ",1,1000,"Cameroon","Cameroon"],["Sighu",1,1000,"Gabon","Gabon"],["Abon",1,800,"Cameroon","Cameroon"],["Eman",1,800,"Cameroon","Cameroon"],["Mbuk",1,600,"Cameroon","Cameroon"],["Geme",1,550,"Central African Republic","Central African Republic"],["Imraguen",1,530,"Mauritania","Mauritania"],["Mundabli",1,500,"Cameroon","Cameroon"],["Mbowe",1,460,"Cameroon","Cameroon"],["Missong",1,400,"Cameroon","Cameroon"],["Nding",1,400,"Sudan","Sudan"],["Osatu",1,400,"Cameroon","Cameroon"],["Shabo",1,400,"Ethiopia","Ethiopia"],["Áncá",1,300,"Cameroon","Cameroon"],["Paleni",1,260,"Burkina Faso","Burkina Faso"],["Birri",1,200,"Central African Republic","Central African Republic"],["Defaka",1,200,"Nigeria","Nigeria"],["Kelo",1,200,"Sudan","Sudan"],["Mbuʼ",1,200,"Cameroon","Cameroon"],["Boon",1,60,"Somalia","Somalia"],["Mbre",1,50,"Ivory Coast","Ivory Coast"],["Goundo",1,30,"Chad","Chad"],["Kung",1,12,"Cameroon","Cameroon"]],"index":{"countries":1,"country_list":4,"home_country":3,"language":0,"speakers":2},"row_count":502,"truncated":false},"speaker_buckets":{"columns":["bucket","entries","speakers","sort_key"],"rows":[["100M+",12,1800000000,150000000],["10M-100M",54,1461049200,12000000],["1M-10M",177,641811400,1000000],["100K-1M",208,75177000,100000],["10K-100K",206,7445300,10000],["\u003c10K",139,543882,12]],"index":{"bucket":0,"entries":1,"sort_key":3,"speakers":2},"row_count":6,"truncated":false}}});
+
+})();
+</script>
+
+
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language Reach &amp; Dominance — Africa Languages | YourQL</title>
+<meta name="description" content="Which languages travel the African continent and which own a single country outright — reach versus native-speaker weight across 796 records in 51 countries.">
+<meta property="og:title" content="Language Reach &amp; Dominance — Africa Languages | YourQL">
+<meta property="og:description" content="Which languages travel the African continent and which own a single country outright — reach versus native-speaker weight.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root{
+    --paper:#FFFDF5; --ink:#000000; --lime:#C3FF00; --magenta:#FF2E93;
+    --cyan:#00E5FF; --yellow:#FFE600; --orange:#FF6B00; --violet:#8B5CF6;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"Space Grotesk","Archivo Black",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:22px 18px 60px;
+  }
+  .mono{font-family:"Space Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;}
+  .wrap{max-width:1320px;margin:0 auto;}
+
+  /* ---------- masthead ---------- */
+  .masthead{
+    border:3px solid var(--ink); background:var(--lime);
+    box-shadow:6px 6px 0 var(--ink); padding:20px 22px 18px; margin-bottom:26px;
+    position:relative; overflow:hidden;
+  }
+  .kicker{
+    display:inline-block; background:var(--ink); color:var(--paper);
+    font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+    padding:5px 11px; margin-bottom:14px;
+  }
+  h1{
+    margin:0; font-size:clamp(34px,6.2vw,68px); font-weight:900;
+    line-height:.96; letter-spacing:-.03em; text-transform:uppercase;
+  }
+  h1 .hl{background:var(--magenta); color:#fff; padding:0 8px; display:inline-block;}
+  .sub{
+    margin:14px 0 0; font-size:14px; font-weight:700; max-width:760px; line-height:1.45;
+  }
+  .sticker{
+    position:absolute; right:16px; top:14px; transform:rotate(6deg);
+    background:var(--yellow); border:2px solid var(--ink); box-shadow:2px 2px 0 var(--ink);
+    border-radius:999px; padding:7px 14px; font-size:12px; font-weight:900;
+    letter-spacing:.08em; text-transform:uppercase;
+  }
+
+  /* ---------- kpi row ----------
+     Explicit column counts (never auto-fit) so the 6 boxes always split
+     into EVEN lines: 6 / 3 / 2 / 1 — no orphan box on its own row. */
+  .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-bottom:26px;}
+  @media(max-width:1180px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr));} }
+  @media(max-width:760px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  @media(max-width:430px){ .kpis{grid-template-columns:minmax(0,1fr);} }
+  .kpi{
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    padding:14px 15px 16px; background:#fff; min-width:0; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  .kpi .lab{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;}
+  .kpi .num{
+    font-size:clamp(26px,3.1vw,42px);font-weight:900;line-height:1;letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+  }
+  /* smaller unit line so long words like "countries" never overflow the card */
+  .kpi .num .unit{
+    display:block; font-size:.36em; line-height:1.05; font-weight:900;
+    letter-spacing:.02em; text-transform:uppercase; margin-top:7px;
+  }
+  .kpi .foot{font-size:11px;font-weight:700;margin-top:auto;padding-top:8px;line-height:1.35;}
+  .kpi.lime{background:var(--lime);} .kpi.cyan{background:var(--cyan);}
+  .kpi.yellow{background:var(--yellow);} .kpi.magenta{background:var(--magenta);color:#fff;}
+  .kpi.violet{background:var(--violet);color:#fff;} .kpi.orange{background:var(--orange);}
+</style>
+<style>
+  /* ---------- sections ---------- */
+  section{margin-bottom:30px;}
+  .sechead{
+    display:inline-block; border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    background:var(--ink); color:var(--paper); padding:8px 16px; margin-bottom:18px;
+    font-size:clamp(16px,2.2vw,22px); font-weight:900; text-transform:uppercase; letter-spacing:-.01em;
+  }
+  .sechead.cy{background:var(--cyan);color:var(--ink);}
+  .sechead.mg{background:var(--magenta);color:#fff;}
+  .sechead.vi{background:var(--violet);color:#fff;}
+  .sechead.or{background:var(--orange);color:var(--ink);}
+  .sechead.yl{background:var(--yellow);color:var(--ink);}
+
+  .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;}
+  .grid2b{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media(max-width:900px){.grid2,.grid2b{grid-template-columns:1fr;}}
+
+  .card{
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    background:#fff; padding:16px 16px 18px; min-width:0;
+  }
+  .card h3{
+    margin:0 0 4px; font-size:15px; font-weight:900; text-transform:uppercase; letter-spacing:.02em;
+  }
+  .card .note{font-size:11.5px;font-weight:700;margin:0 0 14px;line-height:1.4;opacity:.85;}
+
+  /* ---------- bar rows ---------- */
+  .barrow{display:grid;grid-template-columns:150px 1fr 100px;gap:10px;align-items:center;margin-bottom:9px;}
+  .barrow .name{font-size:12.5px;font-weight:800;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .track{
+    position:relative;height:26px;background:repeating-linear-gradient(45deg,#fff 0 6px,#EFEFE7 6px 12px);
+    border:2.5px solid var(--ink); box-shadow:3px 3px 0 var(--ink); min-width:0;
+  }
+  .fill{height:100%;border-right:2.5px solid var(--ink);}
+  .barrow .val{font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;text-align:left;overflow-wrap:anywhere;}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .chip{
+    border:2px solid var(--ink); box-shadow:2px 2px 0 var(--ink); border-radius:999px;
+    padding:4px 11px; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase;
+  }
+
+  /* ---------- scatter ---------- */
+  .scatterwrap{border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:#fff;padding:10px;}
+  svg{display:block;width:100%;height:auto;}
+  .axisline{stroke:#000;stroke-width:3;}
+  .tick{font-size:10px;font-weight:700;font-family:"Space Mono",monospace;fill:#000;}
+  .ptlabel{font-size:10px;font-weight:900;font-family:"Space Mono",monospace;fill:#000;}
+
+  /* ---------- table ---------- */
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th{
+    background:var(--ink);color:var(--paper);text-align:left;padding:8px 9px;
+    font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    border:2px solid var(--ink);white-space:nowrap;
+  }
+  td{border:2px solid var(--ink);padding:7px 9px;font-weight:700;font-variant-numeric:tabular-nums;}
+  tbody tr:nth-child(even) td{background:#F6F4EA;}
+  .pill{
+    display:inline-block;border:2px solid var(--ink);border-radius:999px;
+    padding:1px 8px;font-size:10.5px;font-weight:900;
+  }
+  .scroll{max-height:430px;overflow:auto;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:#fff;}
+
+  /* ---------- controls ---------- */
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;}
+  .controls input[type=text]{
+    border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);background:#fff;
+    padding:8px 11px;font-size:12.5px;font-weight:700;font-family:inherit;min-width:210px;outline:none;
+  }
+  .btn{
+    border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);background:var(--yellow);
+    padding:8px 13px;font-size:11.5px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;
+    cursor:pointer;font-family:inherit;
+  }
+  .btn.on{background:var(--lime);}
+  .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink);}
+
+  .callout{
+    border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:var(--yellow);
+    padding:14px 16px;font-size:13px;font-weight:700;line-height:1.5;
+  }
+  .callout.mg{background:var(--magenta);color:#fff;}
+  .callout.cy{background:var(--cyan);}
+  .callout b{font-weight:900;}
+  .err{
+    border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:var(--magenta);color:#fff;
+    padding:14px 16px;font-weight:800;font-size:13px;margin-bottom:16px;
+  }
+  footer{
+    border-top:3px solid var(--ink);margin-top:34px;padding-top:10px;
+    font-size:11px;font-weight:600;letter-spacing:.03em;
+  }
+  .yq-backbar{margin:0 0 16px;}
+  .yq-backbar a{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:11px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--ink);text-decoration:none;
+    background:var(--paper);border:2px solid var(--ink);border-radius:0;
+    padding:7px 12px;
+  }
+  .yq-backbar a:hover{background:var(--lime);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="yq-backbar"><a href="/dashboards/">&larr; All dashboards</a></div>
+  <div class="masthead">
+    <div class="sticker">796 records · 51 countries</div>
+    <span class="kicker mono">Africa Languages · Reach &amp; Dominance Report</span>
+    <h1>Language <span class="hl">Reach</span><br>&amp; Dominance</h1>
+    <p class="sub mono">Which languages travel the continent — and which ones own a single country outright? Reach (how many countries a language is spoken in) and weight (how many native speakers it carries) are two very different kinds of power.</p>
+  </div>
+
+  <div id="errbox"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <div class="sechead cy">01 · Reach vs. Weight</div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Most countries per language</h3>
+        <p class="note mono">Bar = number of countries the language appears in. Speaker totals shown at right.</p>
+        <div id="reachbars"></div>
+      </div>
+      <div class="card">
+        <h3>Reach × Weight scatter</h3>
+        <p class="note mono">X = countries spoken in · Y = total native speakers (log scale). Top-right = continental giants; top-left = regional giants.</p>
+        <div class="scatterwrap"><svg id="scatter" viewBox="0 0 640 430" role="img" aria-label="Scatter of countries versus speakers"></svg></div>
+        <div class="legend">
+          <span class="chip" style="background:var(--cyan)">Spread (3+ countries)</span>
+          <span class="chip" style="background:var(--magenta);color:#fff">Regional giant (1 country, 10M+)</span>
+          <span class="chip" style="background:var(--yellow)">Other</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead mg">02 · Regional Giants</div>
+    <div class="grid2b">
+      <div class="card">
+        <h3>Huge speakers, one country only</h3>
+        <p class="note mono">Languages with 10M+ native speakers confined to a single country.</p>
+        <div id="giants"></div>
+      </div>
+      <div class="callout mg" id="giantcallout"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead or">03 · Speaker Distribution</div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Long tail by speaker band</h3>
+        <p class="note mono">How many language-country entries fall in each speaker band, and how many speakers that band holds.</p>
+        <div id="buckets"></div>
+      </div>
+      <div class="card">
+        <h3>Concentration</h3>
+        <p class="note mono">Share of all native speakers held by the top languages.</p>
+        <div id="concentration"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead vi">04 · Family Patterns</div>
+    <div class="grid2b">
+      <div class="card">
+        <h3>Languages per family</h3>
+        <p class="note mono">Count of distinct languages recorded per family.</p>
+        <div id="famlangs"></div>
+      </div>
+      <div class="card">
+        <h3>Speakers per family</h3>
+        <p class="note mono">Total native speakers summed across the family.</p>
+        <div id="famspeakers"></div>
+      </div>
+    </div>
+    <div class="grid2b" style="margin-top:18px">
+      <div class="card">
+        <h3>Fragmentation: speakers per language</h3>
+        <p class="note mono">Low value = many languages sharing a small speaker base (high fragmentation).</p>
+        <div id="frag"></div>
+      </div>
+      <div class="card">
+        <h3>Geographic spread per family</h3>
+        <p class="note mono">Countries touched by each family — concentrated vs. continental.</p>
+        <div id="famgeo"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sechead yl">05 · Country Detail</div>
+    <div class="controls">
+      <input type="text" id="q" placeholder="Filter country…">
+      <button class="btn on" id="sortLangs">Sort: languages</button>
+      <button class="btn" id="sortSpeakers">Sort: speakers</button>
+    </div>
+    <div class="scroll"><table id="ctable"><thead></thead><tbody></tbody></table></div>
+  </section>
+
+  <footer class="mono">Source: Africa Languages dataset · 796 language-country records · 502 languages · 17 families · 51 countries · 3.99B native speakers recorded.</footer>
+</div>
+<script>
+(function(){
+  var RB = window.ReportBundle || window.YourQLVizPage;
+  function esc(v){ return RB.escapeHtml(v == null ? "" : String(v)); }
+  var COL = {lime:"#C3FF00",magenta:"#FF2E93",cyan:"#00E5FF",yellow:"#FFE600",orange:"#FF6B00",violet:"#8B5CF6"};
+
+  function fmt(n){
+    n = Number(n) || 0;
+    if (n >= 1e9) return (n/1e9).toFixed(2).replace(/\.00$/,"") + "B";
+    if (n >= 1e6) return (n/1e6).toFixed(1).replace(/\.0$/,"") + "M";
+    if (n >= 1e3) return (n/1e3).toFixed(1).replace(/\.0$/,"") + "K";
+    return String(n);
+  }
+
+  function showError(msg){
+    var box = document.getElementById("errbox");
+    if (box) box.innerHTML = '<div class="err">DATA PROBLEM — ' + esc(msg) + '</div>';
+  }
+
+  function barList(el, items, opts){
+    if (!el) return;
+    opts = opts || {};
+    var max = 0;
+    items.forEach(function(it){ if (it.value > max) max = it.value; });
+    if (!max) max = 1;
+    var html = "";
+    items.forEach(function(it){
+      var pct = Math.max(2, (it.value / max) * 100);
+      var color = it.color || opts.color || COL.cyan;
+      html += '<div class="barrow">'
+        + '<div class="name" title="' + esc(it.label) + '">' + esc(it.label) + '</div>'
+        + '<div class="track"><div class="fill" style="width:' + pct.toFixed(2) + '%;background:' + color + '"></div></div>'
+        + '<div class="val">' + esc(it.display != null ? it.display : fmt(it.value)) + '</div>'
+        + '</div>';
+    });
+    el.innerHTML = html || '<p class="note mono">No data.</p>';
+  }
+
+  function drawScatter(el, pts){
+    if (!el) return;
+    var W = 640, H = 430, L = 62, R = 22, T = 22, B = 52;
+    var iw = W - L - R, ih = H - T - B;
+    var maxC = 12, minS = 1e3, maxS = 2e9;
+    var x = function(c){ return L + (c / maxC) * iw; };
+    var y = function(s){
+      var v = Math.max(minS, Math.min(maxS, s));
+      var t = (Math.log10(v) - Math.log10(minS)) / (Math.log10(maxS) - Math.log10(minS));
+      return T + ih - t * ih;
+    };
+    var s = '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#FFFDF5"/>';
+    [1e3,1e5,1e7,1e9].forEach(function(g){
+      s += '<line x1="' + L + '" y1="' + y(g).toFixed(1) + '" x2="' + (W-R) + '" y2="' + y(g).toFixed(1) + '" stroke="#000" stroke-width="1" stroke-dasharray="4 5" opacity="0.35"/>';
+      s += '<text class="tick" x="' + (L-8) + '" y="' + (y(g)+3.5).toFixed(1) + '" text-anchor="end">' + fmt(g) + '</text>';
+    });
+    s += '<line class="axisline" x1="' + L + '" y1="' + (T+ih) + '" x2="' + (W-R) + '" y2="' + (T+ih) + '"/>';
+    s += '<line class="axisline" x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (T+ih) + '"/>';
+    for (var c = 1; c <= maxC; c++){
+      s += '<text class="tick" x="' + x(c).toFixed(1) + '" y="' + (T+ih+16) + '" text-anchor="middle">' + c + '</text>';
+    }
+    s += '<text class="tick" x="' + (L+iw/2) + '" y="' + (H-8) + '" text-anchor="middle" style="font-size:11px">COUNTRIES SPOKEN IN →</text>';
+    s += '<text class="tick" x="14" y="' + (T+ih/2) + '" text-anchor="middle" transform="rotate(-90 14 ' + (T+ih/2) + ')" style="font-size:11px">NATIVE SPEAKERS (LOG) →</text>';
+    pts.forEach(function(p){
+      var cx = x(p.c), cy = y(p.s);
+      var fill = p.c >= 3 ? COL.cyan : (p.c === 1 && p.s >= 1e7 ? COL.magenta : COL.yellow);
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (p.c >= 3 ? 7 : 5.5) + '" fill="' + fill + '" stroke="#000" stroke-width="2.5"/>';
+      if (p.label){
+        s += '<text class="ptlabel" x="' + (cx + 10).toFixed(1) + '" y="' + (cy + 3.5).toFixed(1) + '">' + esc(p.label) + '</text>';
+      }
+    });
+    el.innerHTML = s;
+  }
+
+  RB.ready.then(function(){
+    var lr = RB.queries["language_reach"];
+    var fs = RB.queries["family_stats"];
+    var sb = RB.queries["speaker_buckets"];
+    var cs = RB.queries["country_stats"];
+
+    if (!lr || !lr.rows || !lr.rows.length){ showError("query 'language_reach' returned no rows."); return; }
+    if (!fs || !fs.rows || !fs.rows.length){ showError("query 'family_stats' returned no rows."); return; }
+    if (!cs || !cs.rows || !cs.rows.length){ showError("query 'country_stats' returned no rows."); return; }
+
+    var iL = lr.index, iF = fs.index, iB = sb ? sb.index : {}, iC = cs.index;
+
+    var langs = lr.rows.map(function(r){
+      return { language:r[iL["language"]], countries:Number(r[iL["countries"]]), speakers:Number(r[iL["speakers"]]),
+               home:r[iL["home_country"]], list:r[iL["country_list"]] };
+    });
+    var fams = fs.rows.map(function(r){
+      return { family:r[iF["family"]], languages:Number(r[iF["languages"]]), speakers:Number(r[iF["speakers"]]),
+               countries:Number(r[iF["countries"]]), perLang:Number(r[iF["speakers_per_language"]]) };
+    });
+    var buckets = (sb && sb.rows ? sb.rows : []).map(function(r){
+      return { bucket:r[iB["bucket"]], entries:Number(r[iB["entries"]]), speakers:Number(r[iB["speakers"]]) };
+    });
+    var countries = cs.rows.map(function(r){
+      return { country:r[iC["country"]], languages:Number(r[iC["languages"]]), speakers:Number(r[iC["speakers"]]) };
+    });
+
+    var totalSpeakers = langs.reduce(function(a,b){ return a + b.speakers; }, 0);
+    var top = langs.slice().sort(function(a,b){ return b.speakers - a.speakers; });
+    var arabic = langs.filter(function(l){ return l.language === "Arabic"; })[0];
+    var giants = langs.filter(function(l){ return l.countries === 1 && l.speakers >= 1e7; })
+                     .sort(function(a,b){ return b.speakers - a.speakers; });
+    var top10Share = top.slice(0,10).reduce(function(a,b){ return a + b.speakers; }, 0) / totalSpeakers * 100;
+    var singleCountry = langs.filter(function(l){ return l.countries === 1; }).length;
+
+    /* ---------- KPI cards ---------- */
+    var kpis = [
+      { lab:"Languages tracked", num:String(langs.length), unit:"", foot:"across " + countries.length + " countries", cls:"lime" },
+      { lab:"Most-spoken language", num:fmt(top[0].speakers), unit:"", foot:esc(top[0].language) + " · " + top[0].countries + " countries", cls:"cyan" },
+      { lab:"Widest reach", num:String(arabic ? arabic.countries : 0), unit:"countries",
+        foot:"Arabic — " + fmt(arabic ? arabic.speakers : 0) + " speakers", cls:"yellow" },
+      { lab:"Top 10 share of speakers", num:top10Share.toFixed(1) + "%", unit:"",
+        foot:"of " + fmt(totalSpeakers) + " total native speakers", cls:"magenta" },
+      { lab:"Single-country languages", num:String(singleCountry), unit:"",
+        foot:"of " + langs.length + " languages (" + (singleCountry/langs.length*100).toFixed(0) + "%)", cls:"violet" },
+      { lab:"Families", num:String(fams.length), unit:"",
+        foot:"largest: " + esc(fams[0].family) + " (" + fams[0].languages + " langs)", cls:"orange" }
+    ];
+    document.getElementById("kpis").innerHTML = kpis.map(function(k){
+      var numHtml = esc(k.num) + (k.unit ? '<span class="unit">' + esc(k.unit) + '</span>' : '');
+      return '<div class="kpi ' + k.cls + '"><div class="lab mono">' + esc(k.lab) + '</div>'
+        + '<div class="num">' + numHtml + '</div>'
+        + '<div class="foot mono">' + k.foot + '</div></div>';
+    }).join("");
+
+    /* ---------- 01 reach bars ---------- */
+    var reachTop = langs.slice().sort(function(a,b){
+      return (b.countries - a.countries) || (b.speakers - a.speakers);
+    }).slice(0, 14);
+    barList(document.getElementById("reachbars"), reachTop.map(function(l){
+      return { label:l.language, value:l.countries, display:l.countries + " · " + fmt(l.speakers),
+               color: l.countries >= 8 ? COL.magenta : (l.countries >= 5 ? COL.cyan : COL.lime) };
+    }));
+
+    var notable = {};
+    reachTop.slice(0,6).forEach(function(l){ notable[l.language] = 1; });
+    giants.slice(0,5).forEach(function(l){ notable[l.language] = 1; });
+    var pts = langs.filter(function(l){ return l.countries >= 2 || l.speakers >= 1e7; }).map(function(l){
+      return { c:l.countries, s:l.speakers, label:notable[l.language] ? l.language : null };
+    });
+    drawScatter(document.getElementById("scatter"), pts);
+
+    /* ---------- 02 regional giants ---------- */
+    barList(document.getElementById("giants"), giants.slice(0,12).map(function(l){
+      return { label:l.language, value:l.speakers, display:fmt(l.speakers), color:COL.magenta };
+    }));
+    var gTop = giants[0];
+    var gSum = giants.reduce(function(a,b){ return a + b.speakers; }, 0);
+    document.getElementById("giantcallout").innerHTML =
+      '<div style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Regional giant #1</div>'
+      + '<div style="font-size:clamp(28px,4vw,44px);font-weight:900;line-height:1;letter-spacing:-.03em">' + esc(gTop.language) + '</div>'
+      + '<div style="font-size:13px;font-weight:800;margin-top:6px">' + fmt(gTop.speakers) + ' speakers · ' + esc(gTop.home) + ' only</div>'
+      + '<p style="font-size:12.5px;font-weight:700;line-height:1.5;margin:12px 0 0">'
+      + '<b>' + giants.length + ' languages</b> carry 10M+ native speakers while staying inside a single country. '
+      + 'Together they hold <b>' + fmt(gSum) + '</b> speakers — roughly ' + (gSum/totalSpeakers*100).toFixed(1) + '% of all recorded speakers — '
+      + 'yet they reach just one border each. Reach and weight are not the same power.</p>';
+
+    /* ---------- 03 buckets ---------- */
+    var bcol = { "100M+":COL.magenta, "10M-100M":COL.orange, "1M-10M":COL.cyan, "100K-1M":COL.lime, "10K-100K":COL.yellow, "<10K":COL.violet };
+    barList(document.getElementById("buckets"), buckets.map(function(b){
+      return { label:b.bucket, value:b.entries, display:b.entries + " · " + fmt(b.speakers), color:bcol[b.bucket] || COL.cyan };
+    }));
+
+    /* ---------- 03 concentration ---------- */
+    var cum = 0, conc = [];
+    top.slice(0, 12).forEach(function(l, i){
+      cum += l.speakers;
+      conc.push({ label:(i+1) + ". " + l.language, value:cum / totalSpeakers * 100,
+                  display:(cum/totalSpeakers*100).toFixed(1) + "%",
+                  color: i < 3 ? COL.magenta : (i < 6 ? COL.orange : COL.cyan) });
+    });
+    var cEl = document.getElementById("concentration");
+    barList(cEl, conc);
+    var top10 = top.slice(0,10).reduce(function(a,b){ return a+b.speakers; }, 0);
+    var halfIdx = Math.floor(top.length/2);
+    var bottomHalf = top.slice(halfIdx).reduce(function(a,b){ return a+b.speakers; }, 0);
+    cEl.insertAdjacentHTML("beforeend",
+      '<div class="callout cy" style="margin-top:16px">'
+      + '<b>Long tail confirmed.</b> The top 10 languages hold <b>' + (top10/totalSpeakers*100).toFixed(1) + '%</b> of all recorded native speakers. '
+      + 'The bottom half of the ' + top.length + ' languages — <b>' + (top.length - halfIdx) + ' languages</b> — share just '
+      + '<b>' + (bottomHalf/totalSpeakers*100).toFixed(2) + '%</b>.</div>');
+
+    /* ---------- 04 families ---------- */
+    var famByLang = fams.slice().sort(function(a,b){ return b.languages - a.languages; }).slice(0, 10);
+    barList(document.getElementById("famlangs"), famByLang.map(function(f, i){
+      return { label:f.family, value:f.languages, display:f.languages + " langs", color:i === 0 ? COL.violet : COL.cyan };
+    }));
+    var famBySp = fams.slice().sort(function(a,b){ return b.speakers - a.speakers; }).slice(0, 10);
+    barList(document.getElementById("famspeakers"), famBySp.map(function(f, i){
+      return { label:f.family, value:f.speakers, display:fmt(f.speakers), color:i === 0 ? COL.magenta : COL.orange };
+    }));
+
+    var frag = fams.filter(function(f){ return f.languages >= 2; })
+                   .sort(function(a,b){ return a.perLang - b.perLang; }).slice(0, 10);
+    barList(document.getElementById("frag"), frag.map(function(f){
+      return { label:f.family, value:f.perLang, display:fmt(f.perLang) + " / lang", color:COL.yellow };
+    }));
+
+    var geo = fams.slice().sort(function(a,b){ return b.countries - a.countries; }).slice(0, 10);
+    barList(document.getElementById("famgeo"), geo.map(function(f){
+      return { label:f.family, value:f.countries, display:f.countries + " countries", color:COL.lime };
+    }));
+
+    /* ---------- 05 country table ---------- */
+    var thead = document.querySelector("#ctable thead");
+    var tbody = document.querySelector("#ctable tbody");
+    thead.innerHTML = '<tr><th>Country</th><th>Languages</th><th>Native speakers</th><th>Share</th></tr>';
+    var sortKey = "languages";
+
+    function renderTable(){
+      var term = (document.getElementById("q").value || "").toLowerCase().trim();
+      var rows = countries.filter(function(c){
+        return !term || String(c.country).toLowerCase().indexOf(term) >= 0;
+      });
+      rows.sort(function(a,b){ return b[sortKey] - a[sortKey]; });
+      if (!rows.length){
+        tbody.innerHTML = '<tr><td colspan="4">No countries match that filter.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(function(c){
+        var share = totalSpeakers ? (c.speakers/totalSpeakers*100) : 0;
+        var bg = c.languages >= 60 ? COL.magenta : (c.languages >= 30 ? COL.orange : (c.languages >= 15 ? COL.cyan : COL.lime));
+        var tc = (bg === COL.magenta) ? "#fff" : "#000";
+        return '<tr><td>' + esc(c.country) + '</td>'
+          + '<td><span class="pill" style="background:' + bg + ';color:' + tc + '">' + c.languages + '</span></td>'
+          + '<td>' + fmt(c.speakers) + '</td><td>' + share.toFixed(2) + '%</td></tr>';
+      }).join("");
+    }
+
+    document.getElementById("q").addEventListener("input", renderTable);
+    document.getElementById("sortLangs").addEventListener("click", function(){
+      sortKey = "languages";
+      this.classList.add("on");
+      document.getElementById("sortSpeakers").classList.remove("on");
+      renderTable();
+    });
+    document.getElementById("sortSpeakers").addEventListener("click", function(){
+      sortKey = "speakers";
+      this.classList.add("on");
+      document.getElementById("sortLangs").classList.remove("on");
+      renderTable();
+    });
+    renderTable();
+  }).catch(function(e){
+    showError("failed to render: " + (e && e.message ? e.message : e));
+  });
+})();
+</script>
+
+<details style="margin:16px;font-family:system-ui,sans-serif;"><summary style="cursor:pointer;color:#666;">Show SQL</summary><pre style="overflow:auto;padding:12px;background:#f6f6f6;border-radius:6px;"><code>-- yourql:query language_reach
+SELECT language,
+       COUNT(DISTINCT country) AS countries,
+       SUM(native_speakers) AS speakers,
+       MIN(country) AS home_country,
+       GROUP_CONCAT(DISTINCT country) AS country_list
+FROM africa
+GROUP BY language
+ORDER BY countries DESC, speakers DESC
+
+-- yourql:query family_stats
+SELECT family,
+       COUNT(DISTINCT language) AS languages,
+       SUM(native_speakers) AS speakers,
+       COUNT(DISTINCT country) AS countries,
+       CAST(SUM(native_speakers) AS REAL) / COUNT(DISTINCT language) AS speakers_per_language
+FROM africa
+GROUP BY family
+ORDER BY languages DESC
+
+-- yourql:query speaker_buckets
+SELECT CASE
+         WHEN native_speakers &gt;= 100000000 THEN &#39;100M+&#39;
+         WHEN native_speakers &gt;= 10000000  THEN &#39;10M-100M&#39;
+         WHEN native_speakers &gt;= 1000000   THEN &#39;1M-10M&#39;
+         WHEN native_speakers &gt;= 100000    THEN &#39;100K-1M&#39;
+         WHEN native_speakers &gt;= 10000     THEN &#39;10K-100K&#39;
+         ELSE &#39;&lt;10K&#39; END AS bucket,
+       COUNT(*) AS entries,
+       SUM(native_speakers) AS speakers,
+       MIN(native_speakers) AS sort_key
+FROM africa
+GROUP BY bucket
+ORDER BY sort_key DESC
+
+-- yourql:query country_stats
+SELECT country,
+       COUNT(DISTINCT language) AS languages,
+       SUM(native_speakers) AS speakers
+FROM africa
+GROUP BY country
+ORDER BY languages DESC
+</code></pre></details>
+
+<footer style="margin:16px;color:#999;font-size:12px;font-family:system-ui,sans-serif;">Generated by YourQL</footer>
+</body>
+</html>
