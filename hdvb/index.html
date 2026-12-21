@@ -83,6 +83,33 @@
         </div>
       </section>
 
+      <section class="section" aria-labelledby="ecosystem-heading">
+        <h2 id="ecosystem-heading">One bundle, a whole ecosystem</h2>
+        <p class="section-intro">HDVB is the shared contract. YourQL is the authoring application &mdash; the place where a question becomes a bundle &mdash; while other applications take the viewing, hosting, and building roles. Each can be replaced as long as it speaks the specification.</p>
+        <div class="cards">
+          <div class="card">
+            <span class="hdvb-kicker">Authoring</span>
+            <h3>YourQL</h3>
+            <p>YourQL turns a question and its SQL results into a bundle: it writes the manifest, the query files, and the self-contained page, and can emit the sanitized <code>datasources</code> descriptor so the bundle binds in a catalog-less viewer. The bundle &mdash; not a screenshot &mdash; is the deliverable.</p>
+          </div>
+          <div class="card">
+            <span class="hdvb-kicker">Viewing</span>
+            <h3>HDVB Viewer</h3>
+            <p>A local application that opens downloaded bundles with no catalog. It reads the bundle&rsquo;s <code>datasources</code>, prefills the non-secret connection shape, renders one input per prompt (masking secrets and never pre-filling them), binds and runs, then discards the collected values.</p>
+          </div>
+          <div class="card">
+            <span class="hdvb-kicker">Hosting</span>
+            <h3>HDVB Host</h3>
+            <p>A web server for published bundles. It discovers subdirectories with a manifest, validates and refuses invalid bundles, runs each query read-only, and serves the page with the payload. No per-bundle code is required on the server.</p>
+          </div>
+          <div class="card">
+            <span class="hdvb-kicker">Building</span>
+            <h3>Any coding harness</h3>
+            <p>An editor, an IDE, or an autonomous coding agent can target the spec directly. Emit the manifest, the queries, and the page, keep secrets out, and the result works with every compliant viewer and host &mdash; without coordinating with the authors of those tools.</p>
+          </div>
+        </div>
+      </section>
+
       <section class="section" aria-labelledby="what-heading">
         <h2 id="what-heading">What a bundle is</h2>
         <p class="section-intro">The folder is the unit. It is the thing you author, store, refresh, export, and publish. A bundle is delivered as a folder or a zip of that folder, and the layout inside is identical either way.</p>
@@ -242,32 +269,6 @@ datasources:                  # optional sanitized connection descriptors
         <p class="note-sm" style="margin-top: var(--space-4);">A host may also render the payload into a <code>&lt;script type="application/json" id="hdvb-payload"&gt;</code> block for the no-JavaScript case. A <strong>live</strong> run executes the queries on demand; a <strong>snapshot</strong> serves the last successful <code>data.json</code>, which is what makes a bundle work offline and what a publish ships. A snapshot whose hash differs from the current bundle is stale, and a host must say so.</p>
       </section>
 
-      <section class="section" aria-labelledby="ecosystem-heading">
-        <h2 id="ecosystem-heading">One bundle, a whole ecosystem</h2>
-        <p class="section-intro">HDVB is the shared contract. YourQL is the authoring application &mdash; the place where a question becomes a bundle &mdash; while other applications take the viewing, hosting, and building roles. Each can be replaced as long as it speaks the specification.</p>
-        <div class="cards">
-          <div class="card">
-            <span class="hdvb-kicker">Authoring</span>
-            <h3>YourQL</h3>
-            <p>YourQL turns a question and its SQL results into a bundle: it writes the manifest, the query files, and the self-contained page, and can emit the sanitized <code>datasources</code> descriptor so the bundle binds in a catalog-less viewer. The bundle &mdash; not a screenshot &mdash; is the deliverable.</p>
-          </div>
-          <div class="card">
-            <span class="hdvb-kicker">Viewing</span>
-            <h3>HDVB Viewer</h3>
-            <p>A local application that opens downloaded bundles with no catalog. It reads the bundle&rsquo;s <code>datasources</code>, prefills the non-secret connection shape, renders one input per prompt (masking secrets and never pre-filling them), binds and runs, then discards the collected values.</p>
-          </div>
-          <div class="card">
-            <span class="hdvb-kicker">Hosting</span>
-            <h3>HDVB Host</h3>
-            <p>A web server for published bundles. It discovers subdirectories with a manifest, validates and refuses invalid bundles, runs each query read-only, and serves the page with the payload. No per-bundle code is required on the server.</p>
-          </div>
-          <div class="card">
-            <span class="hdvb-kicker">Building</span>
-            <h3>Any coding harness</h3>
-            <p>An editor, an IDE, or an autonomous coding agent can target the spec directly. Emit the manifest, the queries, and the page, keep secrets out, and the result works with every compliant viewer and host &mdash; without coordinating with the authors of those tools.</p>
-          </div>
-        </div>
-      </section>
 
       <section class="section" aria-labelledby="contract-heading">
         <h2 id="contract-heading">How a host binds a bundle</h2>
