@@ -18,7 +18,7 @@
   // ---- Markup ------------------------------------------------------------
   var TEMPLATE = `
       <section class="section" id="walkthrough" aria-labelledby="walkthrough-heading">
-        <h2 id="walkthrough-heading" class="sr-only">Watch the full walkthrough, chapter by chapter</h2>
+        <h2 id="walkthrough-heading">How YourQL works</h2>
         <figure class="stage-figure player" aria-label="The full walkthrough, chapter by chapter: download and install the app, add a model and a data source, ask a question, fetch the database schema, send the context to a model, and run the SQL against the database.">
           <div class="player-stage" id="playerStage">
             <div class="wt-welcome" data-welcome-overlay aria-hidden="true"><span data-welcome-text></span></div>

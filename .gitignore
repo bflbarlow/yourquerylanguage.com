@@ -1,2 +1,6 @@
 .DS_Store
 **/.DS_Store
+
+# Internal review documentation — do not publish (GitHub Pages serves tracked files)
+documentation/
+/documentation/

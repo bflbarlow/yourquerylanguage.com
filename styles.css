@@ -237,11 +237,22 @@ img { max-width: 100%; display: block; }
 }
 
 .hero .tagline {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 600;
+  line-height: 1.45;
   color: var(--color-text);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+  /* Stacked beats: each beat on its own line, centered within the block. As a
+     rotating word changes width the line re-centers — and the "Your" drifts
+     with it (animated, not snapped). The block width is pinned by JS (bottom of
+     index.html) so only the line that changes moves; the others hold still. */
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .12em;
+  text-align: center;
 }
+.hero .tagline .line { display: block; white-space: nowrap; }
 
 .hero .lede {
   font-size: var(--text-lg);
@@ -316,6 +327,29 @@ img { max-width: 100%; display: block; }
 .section {
   padding: var(--space-7) 0;
 }
+
+/* Homepage: a subtle hairline between the stacked sections (hero included),
+   so the animated hero and the sections below don't visually collide. */
+.page-home .section {
+  border-top: 1px solid var(--color-border);
+  /* consistent breathing room above and below the hairline separators */
+  padding-top: calc(var(--space-8) + var(--space-4));
+  padding-bottom: calc(var(--space-8) + var(--space-4));
+}
+
+/* Homepage: extra space between a centered header and its content */
+.page-home .section h2 {
+  margin-bottom: var(--space-6);
+}
+
+/* Homepage: center the section headers (and their intros) for a tidier stack */
+.page-home .section h2,
+.page-home .section .section-intro {
+  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 
 .section h2 {
   font-size: var(--text-xl);
@@ -1018,10 +1052,9 @@ code {
 .page-walkthrough #walkthrough { padding-top: 0; }
 .page-walkthrough .stage-figure { margin-top: 0; }
 
-/* index.html — the walkthrough sits just below the hero, so trim the section's
-   top padding: the hero already provides the space above, and the figure keeps
-   a small margin so it doesn't crowd the buttons. */
-.page-home #walkthrough { padding-top: 0; }
+/* index.html — the walkthrough sits just below the hero; its section now uses
+   the standardized homepage spacing (see .page-home .section), so the trimmed
+   top-padding override is no longer needed. */
 
 /* --------------------------------------------------------------------------
    13. Footer (Style Guide §9.4 — attribution on non-app pages)
@@ -1053,6 +1086,7 @@ code {
 
 @media (max-width: 720px) {
   .hero h1 { font-size: var(--text-2xl); }
+  .hero .tagline { font-size: var(--text-lg); }
   .gallery { grid-template-columns: repeat(2, 1fr); }
 }
 

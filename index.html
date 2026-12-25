@@ -32,7 +32,7 @@
       }
   </script>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=20261214">
+  <link rel="stylesheet" href="styles.css?v=20261220">
   <!-- No-flash theme detection (Style Guide §10.1) -->
   <script>
     (function () {
@@ -41,6 +41,22 @@
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
+  <style>
+    /* Rotating hero tagline: the line fades its word out, glides to its new
+       (re-centered) position, then fades the new word in. The block width is
+       pinned by fitTagline() so only the changing line moves. */
+    .rot {
+      display: inline-block;
+      transition: opacity .26s ease;
+      will-change: opacity;
+    }
+    .rot.is-rotating { opacity: 0; }
+    .line { will-change: transform; }
+    @media (prefers-reduced-motion: reduce) {
+      .rot { transition: none; }
+      .rot.is-rotating { opacity: 1; }
+    }
+  </style>
 </head>
 <body class="page-home">
   <a href="#main" class="skip-link">Skip to main content</a>
@@ -57,9 +73,14 @@
 
     <main id="main">
       <section class="hero">
-        <h1>Talk to your database in plain English.</h1>
-        <p class="tagline">Your data. Your questions. Your answers.</p>
-        <p class="lede">YourQL is a free, open-source desktop application that turns the way you ask questions into safe SQL using the AI model and database you choose.</p>
+        <h1>Talk to your data in plain English.</h1>
+        <p class="tagline">
+          <span class="line">Your <span class="rot" data-rot-items='["data","local database","CSV files","cloud database","Excel files"]' data-rot-interval="7500" data-rot-delay="2500">data</span></span>
+          <span class="line">Your <span class="rot" data-rot-items='["models","local models","cloud models"]' data-rot-interval="7500" data-rot-delay="5000">models</span></span>
+          <span class="line">Your <span class="rot" data-rot-items='["questions","answers"]' data-rot-interval="7500" data-rot-delay="7500">questions</span></span>
+        </p>
+        <p class="sr-only">Works with your local database, CSV files, cloud database, or Excel files, and with local or cloud models.</p>
+        <p class="lede">YourQL is a local desktop application that turns plain-English questions into safe SQL with your data and your models (entirely locally or in the cloud).</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://github.com/bflbarlow/YourQL/releases">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -131,26 +152,27 @@
         <h2 id="conn-heading">Supported connections</h2>
         <h3>AI providers</h3>
         <div class="chips" style="margin-bottom: var(--space-6);">
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg><span>Local/In Network<span class="chip-sub">Local, self-hosted models</span></span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18"></path></svg><span>OpenAI<span class="chip-sub">GPT-4 and compatible APIs</span></span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 5v8l-8 5-8-5V8z"></path></svg><span>Anthropic<span class="chip-sub">Claude models</span></span></div>
-          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg><span>Ollama<span class="chip-sub">Local, self-hosted models</span></span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6-6-6"></path><path d="M12 19h8"></path></svg><span>Custom endpoint<span class="chip-sub">Any OpenAI-compatible API</span></span></div>
         </div>
 
         <h3>Data sources</h3>
-        <p class="note-sm">MySQL is fully tested. The other connectors are works in progress.</p>
+        <p class="note-sm">MySQL, MariaDB, CSV files, Excel, and SQLite are fully tested. The other connectors are works in progress.</p>
         <div class="chips">
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg><span>CSV files</span><span class="tag tag-tested">Tested</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M8 13h8M8 17h5"></path></svg><span>Excel (.xlsx)</span><span class="tag tag-tested">Tested</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>MariaDB</span><span class="tag tag-tested">Tested</span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>MySQL</span><span class="tag tag-tested">Tested</span></div>
-          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>MariaDB</span><span class="tag tag-wip">WIP</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>SQLite</span><span class="tag tag-tested">Tested</span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>PostgreSQL</span><span class="tag tag-wip">WIP</span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>SQL Server</span><span class="tag tag-wip">WIP</span></div>
-          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>SQLite</span><span class="tag tag-wip">WIP</span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>Snowflake</span><span class="tag tag-wip">WIP</span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4.5 4.5 0 0 1 18 19z"></path></svg><span>BigQuery</span><span class="tag tag-wip">WIP</span></div>
           <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4.5 4.5 0 0 1 18 19z"></path></svg><span>Redshift</span><span class="tag tag-wip">WIP</span></div>
-          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg><span>CSV files</span><span class="tag tag-wip">WIP</span></div>
-          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M8 13h8M8 17h5"></path></svg><span>Excel (.xlsx)</span><span class="tag tag-wip">WIP</span></div>
-          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg><span>Google Sheets<span class="chip-sub">Read-only, OAuth</span></span><span class="tag tag-wip">WIP</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg><span>Google Sheets</span><span class="tag tag-wip">WIP</span></div>
+          <div class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"></path><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>Databricks SQL</span><span class="tag tag-wip">WIP</span></div>
         </div>
       </section>
 
@@ -287,10 +309,87 @@
         else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); show(currentIndex + 1); }
         else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); show(currentIndex - 1); }
       });
+
+      // Rotating hero tagline: each line takes its turn every `interval` ms, the
+      // first at `delay` — a round-robin cascade (one beat per turn). Each beat
+      // fades its word out, glides the line to its new (re-centered) position,
+      // then fades the new word in. fitTagline() pins the block width, so only
+      // the line that changes moves.
+      var rotSlots = document.querySelectorAll('[data-rot-items]');
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        Array.prototype.forEach.call(rotSlots, function (slot) {
+          var items;
+          try { items = JSON.parse(slot.getAttribute('data-rot-items')); } catch (err) { return; }
+          if (!items || items.length < 2) return;
+          var line = slot.closest('.line');
+          var i = 0;
+          var FADE = 300;    // word fades out, then back in
+          var GLIDE = 460;   // line slides to its new position
+          var interval = parseInt(slot.getAttribute('data-rot-interval'), 10) || 7500;
+          var delay = parseInt(slot.getAttribute('data-rot-delay'), 10) || 0;
+          function tick() {
+            slot.classList.add('is-rotating');            // hide the old word
+            setTimeout(function () {
+              var before = line.getBoundingClientRect();   // where it sits now
+              i = (i + 1) % items.length;
+              slot.textContent = items[i];                 // commit the new width
+              var after = line.getBoundingClientRect();    // where it now sits
+              var dx = before.left - after.left;           // FLIP: old -> new offset
+              line.style.transition = 'none';
+              line.style.transform = 'translateX(' + dx + 'px)';
+              void line.offsetWidth;                       // flush the styles
+              line.style.transition = 'transform ' + GLIDE + 'ms cubic-bezier(.22,.61,.36,1)';
+              line.style.transform = 'translateX(0)';      // glide into place
+              setTimeout(function () {
+                line.style.transition = '';
+                line.style.transform = '';
+                slot.classList.remove('is-rotating');       // reveal the new word
+              }, GLIDE + 20);
+            }, FADE);
+          }
+          function loop() { tick(); setTimeout(loop, interval); }
+          setTimeout(loop, delay);
+        });
+      }
+
+      // Pin the stacked tagline's left edge: reserve the block's widest line as a
+      // min-width (invisible — lines are left-aligned, so slack sits to the right),
+      // so the centered block never re-centers as rotating words change width.
+      var tagline = document.querySelector('.tagline');
+      function fitTagline() {
+        if (!tagline) return;
+        var lines = tagline.querySelectorAll('.line');
+        if (!lines.length) return;
+        tagline.style.minWidth = '';
+        var maxW = 0;
+        Array.prototype.forEach.call(lines, function (line) {
+          var slot = line.querySelector('[data-rot-items]');
+          var items = null;
+          if (slot) { try { items = JSON.parse(slot.getAttribute('data-rot-items')); } catch (err) { items = null; } }
+          if (!items || items.length < 1) { maxW = Math.max(maxW, line.getBoundingClientRect().width); return; }
+          var original = slot.textContent;
+          items.forEach(function (item) {
+            slot.textContent = item;
+            maxW = Math.max(maxW, line.getBoundingClientRect().width);
+          });
+          slot.textContent = original;
+        });
+        if (maxW > 0) tagline.style.minWidth = Math.ceil(maxW) + 'px';
+      }
+      if (tagline) {
+        fitTagline();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTagline);
+        var fitTimer;
+        window.addEventListener('resize', function () {
+          clearTimeout(fitTimer);
+          fitTimer = setTimeout(fitTagline, 120);
+        });
+      }
+
     })();
   </script>
 
   <!-- Walkthrough animation (markup + timeline): walkthrough.js -->
-  <script src="walkthrough.js?v=20261214"></script>
+  <script src="walkthrough.js?v=20261220"></script>
 </body>
 </html>
