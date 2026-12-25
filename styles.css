@@ -257,7 +257,7 @@ img { max-width: 100%; display: block; }
 .hero .lede {
   font-size: var(--text-lg);
   color: var(--color-text-muted);
-  max-width: 620px;
+  max-width: 780px;
   margin: 0 auto var(--space-6);
 }
 
