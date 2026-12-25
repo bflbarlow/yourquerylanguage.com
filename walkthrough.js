@@ -1336,12 +1336,13 @@
         runWelcome(function () { playIndex(0); });
       };
       if (playerStage && 'IntersectionObserver' in window) {
+        var watchTarget = playerStage.closest('section') || playerStage;
         var pio = new IntersectionObserver(function (entries) {
           for (var i = 0; i < entries.length; i++) {
-            if (entries[i].isIntersecting) { playerStart(); pio.disconnect(); break; }
+            if (entries[i].intersectionRatio >= 0.75) { playerStart(); pio.disconnect(); break; }
           }
-        }, { threshold: 0.3 });
-        pio.observe(playerStage);
+        }, { threshold: [0.3, 0.75] });
+        pio.observe(watchTarget);
       } else {
         playerStart();
       }
