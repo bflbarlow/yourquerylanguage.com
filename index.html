@@ -75,8 +75,8 @@
       <section class="hero">
         <h1>Talk to your data in plain English.</h1>
         <p class="tagline">
-          <span class="line">Your <span class="rot" data-rot-items='["data","local database","CSV files","cloud database","Excel files"]' data-rot-interval="7500" data-rot-delay="2500">data</span></span>
-          <span class="line">Your <span class="rot" data-rot-items='["models","local models","cloud models"]' data-rot-interval="7500" data-rot-delay="5000">models</span></span>
+          <span class="line">Your <span class="rot" data-rot-tail data-rot-items='["data","cloud database","local database","CSV files","Excel files"]' data-rot-interval="7500" data-rot-delay="2500">data</span></span>
+          <span class="line">Your <span class="rot" data-rot-tail data-rot-items='["models","local models","cloud models"]' data-rot-interval="7500" data-rot-delay="5000">models</span></span>
           <span class="line">Your <span class="rot" data-rot-items='["questions","answers"]' data-rot-interval="7500" data-rot-delay="7500">questions</span></span>
         </p>
         <p class="sr-only">Works with your local database, CSV files, cloud database, or Excel files, and with local or cloud models.</p>
@@ -321,6 +321,9 @@
           var items;
           try { items = JSON.parse(slot.getAttribute('data-rot-items')); } catch (err) { return; }
           if (!items || items.length < 2) return;
+          // data-rot-tail: show the first item only once, then cycle the rest
+          var tail = slot.hasAttribute('data-rot-tail');
+          var firstSwap = true;
           var line = slot.closest('.line');
           var i = 0;
           var FADE = 300;    // word fades out, then back in
@@ -331,7 +334,9 @@
             slot.classList.add('is-rotating');            // hide the old word
             setTimeout(function () {
               var before = line.getBoundingClientRect();   // where it sits now
-              i = (i + 1) % items.length;
+              if (tail && firstSwap) { firstSwap = false; i = 1; }
+              else if (tail) { i = 1 + (i % (items.length - 1)); }
+              else { i = (i + 1) % items.length; }
               slot.textContent = items[i];                 // commit the new width
               var after = line.getBoundingClientRect();    // where it now sits
               var dx = before.left - after.left;           // FLIP: old -> new offset
