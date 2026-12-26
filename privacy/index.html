@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy — YourQL</title>
-  <meta name="description" content="How YourQL handles your data. YourQL stores application data on your machine, operates no backend servers, and sends queries only to the services you connect.">
+  <meta name="description" content="How YourQL handles your data. YourQL runs entirely on your machine with no account, no server, and no telemetry. It can run fully self-contained with local models and local databases; your data only leaves your computer if you configure a cloud model or remote data source.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css?v=20261214">
   <!-- No-flash theme detection (Style Guide §10.1) -->
@@ -32,16 +32,45 @@
     <main id="main">
       <div class="page-title">
         <h1>Privacy Policy</h1>
-        <p>YourQL &mdash; Last updated July 20, 2026</p>
+        <p>YourQL &mdash; Last updated December 26, 2026</p>
       </div>
 
       <div class="prose">
         <h2>Overview</h2>
         <p>
-          YourQL is a desktop application that connects to your databases and lets you ask
-          questions in natural language. The application runs on your computer, and we
-          operate no backend servers that store or process your data. Your queries go only
-          to the AI models and databases you connect.
+          The application itself runs entirely on your own machine &mdash; no account, no
+          server, no telemetry. It can run fully self-contained with local models and local
+          databases, so nothing leaves your environment; and your credentials, conversations,
+          and API keys never leave your computer unless you configure a cloud model or a
+          remote data source. YourQL is a desktop application that connects to your databases
+          and lets you ask questions in natural language; we operate no backend servers that
+          store or process your data.
+        </p>
+
+        <h2>Data Privacy &amp; Security Disclaimer</h2>
+        <p>
+          You control where your data goes. YourQL only connects the databases and AI models
+          you explicitly choose to configure. Depending on your setup and queries, YourQL may
+          transmit database schemas, query text, error messages, and returned query results
+          (actual row data) to the model endpoints you configure so they can generate and
+          explain answers.
+        </p>
+        <p>
+          If you decide to configure YourQL with cloud or third-party models (such as via
+          external APIs or providers like OpenRouter), you are choosing to send data outside
+          your local environment, where it is subject to that provider&rsquo;s privacy policy,
+          retention terms, and compliance standards. It is your responsibility to ensure that
+          any databases containing highly sensitive, regulated, or confidential data (such as
+          PII, PHI, or proprietary records) are only connected to models and endpoints
+          authorized for that level of sensitivity.
+        </p>
+        <p>
+          Keeping data local: YourQL can be configured to run entirely with local or
+          in-network models and databases so that no data leaves your environment. Properly
+          isolating your deployment requires technical awareness of the databases, models,
+          and network endpoints you choose to use. If you are uncertain about how your data
+          or a specific model handles information, consult the technical or security
+          resources available for those systems before configuring them in YourQL.
         </p>
 
         <h2>Data YourQL accesses</h2>
@@ -102,12 +131,13 @@
         <h2>Third-party services</h2>
         <p>
           When you use YourQL, you may configure it to use third-party LLM providers
-          (OpenAI, Anthropic, Ollama, or custom endpoints). Data you query is sent to
+          (OpenAI, Anthropic, OpenRouter, Ollama, or custom endpoints). Data you query is sent to
           these providers according to their respective privacy policies:
         </p>
         <ul>
           <li><a href="https://openai.com/privacy/">OpenAI Privacy Policy</a></li>
           <li><a href="https://www.anthropic.com/privacy">Anthropic Privacy Policy</a></li>
+          <li><a href="https://openrouter.ai/privacy">OpenRouter Privacy Policy</a></li>
           <li>For self-hosted providers (Ollama, custom endpoints), data stays within
               your infrastructure.</li>
         </ul>
