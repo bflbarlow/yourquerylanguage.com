@@ -22,9 +22,16 @@
         <figure class="stage-figure player" aria-label="The full walkthrough, chapter by chapter: download and install the app, add a model and a data source, ask a question, fetch the database schema, send the context to a model, and run the SQL against the database.">
           <div class="player-stage" id="playerStage">
             <div class="wt-welcome" data-welcome-overlay aria-hidden="true"><span data-welcome-text></span></div>
+            <button class="wt-gate" data-play-overlay type="button" aria-label="Play the walkthrough animation">
+              <span class="wt-gate-btn" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="34" height="34"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+              <span class="wt-gate-label">Play the tour</span>
+            </button>
             <div class="player-scene is-current" data-chapter="1">
     <div class="stage" id="stage1">
                 <div class="stage-desc" data-desc aria-hidden="true">
+                  <span class="stage-desc-item" data-step="intro">How YourQL Works</span>
                   <span class="stage-desc-item" data-step="download">Download and Install</span>
                   <span class="stage-desc-item" data-step="local">Run It Locally</span>
                 </div>
@@ -321,8 +328,8 @@
             <div class="player-scene" data-chapter="4">
     <div class="stage" id="stage4">
                 <div class="stage-desc" data-desc aria-hidden="true">
-                  <span class="stage-desc-item" data-step="schema">Fetch the Schema</span>
-                  <span class="stage-desc-item is-small" data-step="bundle">Bundle It With Your Question</span>
+                  <span class="stage-desc-item is-small" data-step="schema">YourQL Fetches the Schema</span>
+                  <span class="stage-desc-item is-small" data-step="bundle">Bundles It With Your Question</span>
                 </div>
                 <div class="stage-canvas">
                   <div class="laptop">
@@ -416,8 +423,8 @@
             <div class="player-scene" data-chapter="5">
     <div class="stage" id="stage5">
                 <div class="stage-desc" data-desc aria-hidden="true">
-                  <span class="stage-desc-item" data-step="send">Send It to the Model</span>
-                  <span class="stage-desc-item" data-step="return">Get SQL Back</span>
+                  <span class="stage-desc-item" data-step="send">Sends It to the Model</span>
+                  <span class="stage-desc-item" data-step="return">YourQL Receives the SQL</span>
                 </div>
                 <div class="stage-canvas">
                   <div class="laptop">
@@ -512,8 +519,8 @@
             <div class="player-scene" data-chapter="6">
     <div class="stage" id="stage6">
                 <div class="stage-desc" data-desc aria-hidden="true">
-                  <span class="stage-desc-item" data-step="query">Run the SQL</span>
-                  <span class="stage-desc-item" data-step="data">Get the Data</span>
+                  <span class="stage-desc-item" data-step="query">Runs the SQL</span>
+                  <span class="stage-desc-item is-small" data-step="data">Gets and Presents the Data</span>
                   <span class="stage-desc-item" data-step="answered">Question Answered</span>
                 </div>
                 <div class="stage-canvas">
@@ -634,8 +641,10 @@
   //   data-skip-chapters="1"   drop chapter(s) entirely; the rest renumber
   //   data-welcome="Welcome"   big centered word, holds 3s, fades to begin
   //   data-fade-in-first       ease the opening chapter in (fade + a short hold)
+  //   data-click-to-play       don't auto-start; grey the stage out and show a
+  //                            play button until the visitor clicks it
   function readConfig() {
-    var cfg = { skip: [], welcome: '', fadeInFirst: false };
+    var cfg = { skip: [], welcome: '', fadeInFirst: false, clickToPlay: false };
     var mount = document.querySelector('[data-walkthrough]');
     if (mount) {
       var raw = (mount.getAttribute('data-skip-chapters') || '').split(',');
@@ -645,6 +654,7 @@
       }
       cfg.welcome = mount.getAttribute('data-welcome') || '';
       cfg.fadeInFirst = mount.hasAttribute('data-fade-in-first');
+      cfg.clickToPlay = mount.hasAttribute('data-click-to-play');
     }
     return cfg;
   }
@@ -798,7 +808,8 @@
         s.className = 'stage';
         var cursor = r.q('[data-cursor]');
         if (cursor) { cursor.style.transform = 'translate(0px,0px)'; }
-        setDesc(r, null);
+        // The parked (pre-play) frame opens on the "How YourQL Works" title.
+        setDesc(r, 'intro');
         snap(r);
       }
 
@@ -815,7 +826,7 @@
 
         return (async function () {
           s.classList.add('is-on');                   // screen powers on
-          await r.wait(500);
+          await r.wait(1800);                         // hold the parked title (2/3 of the 2.7s beat)
           setDesc(r, 'download');                     // "Download and Install" fades in
           s.classList.add('browser-open');             // download page opens
           await r.wait(650);
@@ -843,7 +854,7 @@
           s.classList.add('window-open');              // window opens
           var ch1Cursor = r.q('[data-cursor]');
           if (ch1Cursor && ch1Cursor.style.transform) { handoffCursor = ch1Cursor.style.transform; }
-          await r.wait(1700);                          // hold with the title still up
+          await r.wait(2400);                          // hold with the title still up (a shade longer)
           setDesc(r, null);                            // title fades out + down
           await r.wait(500);
         })();
@@ -1313,6 +1324,29 @@
 
       var playerStage = document.getElementById('playerStage');
 
+      // Click-to-play: park the stage (greyed out behind a play button) instead
+      // of auto-starting on scroll. One click unparks it and runs the timeline.
+      function park() {
+        if (!playerStage) { return; }
+        // The homepage gate makes the in-frame "How YourQL Works" title the
+        // heading, so the section <h2> above the stage is redundant there.
+        var heading = document.getElementById('walkthrough-heading');
+        if (heading && heading.parentNode) { heading.parentNode.removeChild(heading); }
+        // Show the first chapter's opening frame (greyed out) behind the gate,
+        // so there's something to look at instead of an empty stage.
+        if (playerScenes[0]) { playerScenes[0].classList.add('is-current'); }
+        if (playerRunners[0]) { setDesc(playerRunners[0], 'intro'); }
+        playerStage.classList.add('is-parked');
+        var gate = playerStage.querySelector('[data-play-overlay]');
+        if (gate) {
+          gate.addEventListener('click', function () {
+            playerStage.classList.remove('is-parked');
+            gate.remove();
+            playerStart();
+          });
+        }
+      }
+
       // Optional intro: a big centered word that holds for 3s, then fades
       // away to reveal the first chapter. Only when the mount asks for it.
       function runWelcome(done) {
@@ -1335,7 +1369,7 @@
         started = true;
         runWelcome(function () { playIndex(0); });
       };
-      if (playerStage && 'IntersectionObserver' in window) {
+      if (cfg.clickToPlay) { park(); } else if (playerStage && 'IntersectionObserver' in window) {
         var watchTarget = playerStage.closest('section') || playerStage;
         var pio = new IntersectionObserver(function (entries) {
           for (var i = 0; i < entries.length; i++) {
