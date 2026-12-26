@@ -60,9 +60,12 @@
               third-party LLM providers (OpenAI, Anthropic, etc.), you are responsible
               for complying with those providers' terms of service. Data you send to
               these providers is governed by their respective privacy policies.</li>
-          <li><strong>Query safety:</strong> The Software can execute arbitrary SQL
-              against your connected data sources. You are responsible for ensuring
-              queries are safe and for any consequences of queries executed.</li>
+          <li><strong>Query safety:</strong> The Software is built to run read-only
+              queries: only <code>SELECT</code> statements are permitted, and write
+              operations are unconditionally forbidden by the Software itself. Even so,
+              it is best practice to connect the Software using read-only database
+              users, and you are responsible for the queries the Software executes
+              against your data sources.</li>
           <li><strong>API keys and credentials:</strong> You are responsible for
               securing your own API keys, database credentials, and OAuth tokens.</li>
         </ul>
