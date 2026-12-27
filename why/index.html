@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Why YourQL? — YourQL</title>
+  <meta name="description" content="Why choose YourQL? Ask your databases questions in plain English, see the real SQL, keep your data local, and bring your own AI models — free and open source.">
+  <meta property="og:title" content="Why YourQL?" />
+  <meta property="og:description" content="Plain-English questions, real SQL you can see, read-only safety, local-first privacy, and your own AI models. Free and open source." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://yourquerylanguage.com/why/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css?v=20261214">
+  <!-- No-flash theme detection (Style Guide §10.1) -->
+  <script>
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <div class="container container-narrow">
+    <header class="site-header">
+      <div class="header-bar">
+        <a class="logo-text" href="/">Your<span>QL</span></a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="page-title">
+        <h1>Why YourQL?</h1>
+        <p>Ask your data questions in plain English &mdash; without giving up control of your data, your models, or your queries.</p>
+      </div>
+
+      <div class="prose">
+        <h2>The gap YourQL fills</h2>
+        <p>
+          Most questions about your data are simple: <em>How many orders shipped last month?
+          Which rep is behind? What changed since last quarter?</em> But the tools for answering
+          them split into two camps &mdash; each with a cost.
+        </p>
+        <p>
+          Either you write SQL yourself (and remember the schema, the joins, and the dialect),
+          or you hand your questions &mdash; and your data &mdash; to a hosted AI product.
+          YourQL takes a different position: <strong>the app runs on your machine, the model is
+          the one you choose, and every answer is backed by a query you can see.</strong>
+        </p>
+      </div>
+
+      <section class="section" aria-labelledby="reasons-heading">
+        <h2 id="reasons-heading">Six reasons</h2>
+        <div class="why-grid">
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></div>
+            <h3>Ask in plain English</h3>
+            <p>Type the question the way you'd ask a colleague. YourQL gathers the relevant schema, sends it with your question to your model, and turns the answer into SQL.</p>
+          </div>
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg></div>
+            <h3>Real SQL, not a black box</h3>
+            <p>You see the exact query behind every answer. Nothing is hidden in a proprietary engine &mdash; the SQL is right there, and you can judge it (or reuse it) yourself.</p>
+          </div>
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div>
+            <h3>Local first</h3>
+            <p>No account, no server, no telemetry. YourQL runs entirely on your machine, and your conversations, connections, and API keys stay in a local database.</p>
+          </div>
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+            <h3>Read-only by construction</h3>
+            <p>Only <code>SELECT</code> statements run against your data sources. Write operations are unconditionally forbidden by the app itself &mdash; it doesn't rely on your database role.</p>
+          </div>
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></div>
+            <h3>Bring your own model</h3>
+            <p>OpenAI, Anthropic, Ollama, OpenRouter, or any OpenAI-compatible endpoint &mdash; including local models, so nothing has to leave your environment at all.</p>
+          </div>
+          <div class="why-item">
+            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></div>
+            <h3>Free and open source</h3>
+            <p>YourQL is open source. No subscription, no seat limits, no lock-in &mdash; and the source is there for anyone who wants to verify how it works.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="compare-heading">
+        <h2 id="compare-heading">How it compares</h2>
+        <div class="cards">
+          <div class="card">
+            <h3>vs. writing SQL by hand</h3>
+            <p>You don't need to remember table names, join paths, or date functions. Ask in English, get the query and the answer &mdash; and keep your SQL skills for the hard 10%.</p>
+          </div>
+          <div class="card">
+            <h3>vs. pasting schemas into a chatbot</h3>
+            <p>A general chatbot doesn't know your schema, can't run the query, and can't retry when it fails. YourQL does all three, locally, with your credentials never pasted into a web window.</p>
+          </div>
+          <div class="card">
+            <h3>vs. hosted AI analytics products</h3>
+            <p>Those tools want your data in their cloud. YourQL keeps the app, the storage, and (if you choose) the model on your side of the network &mdash; you decide exactly what leaves.</p>
+          </div>
+          <div class="card">
+            <h3>vs. heavyweight BI suites</h3>
+            <p>No server to stand up, no licenses to manage, no modeling layer to define before your first question. Install it, connect a database, and ask.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="honest-heading">
+        <h2 id="honest-heading">What it isn't (yet)</h2>
+        <div class="prose">
+          <p>
+            YourQL is in <strong>alpha</strong>. Some connectors beyond MySQL, MariaDB, SQLite,
+            CSV, and Excel are works in progress, and dashboards are still growing. If that
+            sounds acceptable in exchange for a local, read-only, bring-your-own-model tool
+            with no lock-in, it may be exactly what you're looking for &mdash; and issues and
+            PRs are welcome on GitHub.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="cta-heading">
+        <div class="callout" style="text-align:center;">
+          <h2 id="cta-heading">Try it yourself</h2>
+          <p style="margin-bottom: var(--space-5);">Download YourQL, connect a database and a model, and ask your first question in plain English.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/bflbarlow/YourQL/releases">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              Download Alpha Release
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/bflbarlow/YourQL">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+              View on GitHub
+            </a>
+            <a class="btn btn-secondary" href="/how-it-works/">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+              See How It Works
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        <a href="/">YourQL</a>
+        <span class="sep">&middot;</span>
+        <a href="/why/">Why YourQL</a>
+        <span class="sep">&middot;</span>
+        <a href="/hdvb/">HDVB</a>
+        <span class="sep">&middot;</span>
+        <a href="/dashboards/">Dashboards</a>
+        <span class="sep">&middot;</span>
+        <a href="/how-it-works/">How it works</a>
+        <span class="sep">&middot;</span>
+        <a href="/privacy/">Privacy Policy</a>
+        <span class="sep">&middot;</span>
+        <a href="/terms/">Terms of Service</a>
+        <span class="sep">&middot;</span>
+        <a href="https://benjaminbarlow.com">benjaminbarlow.com</a>
+      </p>
+      <p>&copy; Benjamin Barlow</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('theme-toggle');
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        if (toggle) {
+          toggle.setAttribute('aria-label',
+            theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+          toggle.innerHTML = theme === 'dark'
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
+      }
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+      }
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        if (!localStorage.getItem('theme')) { applyTheme(e.matches ? 'dark' : 'light'); }
+      });
+    })();
+  </script>
+</body>
+</html>
