@@ -2375,3 +2375,191 @@ code {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   15. Q&A slideshow (Why YourQL)
+   One slide shown at a time; questions centered with room for an answer
+   beneath. Controls mirror the walkthrough player (Previous / dots / Next).
+   -------------------------------------------------------------------------- */
+.qa-deck {
+  position: relative;
+  display: grid;
+  min-height: 160px;
+}
+.qa-slide {
+  grid-area: 1 / 1;
+  display: grid;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s ease, visibility 0s linear .3s;
+}
+.qa-slide.is-current {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .3s ease;
+}
+/* Inner column is top-aligned so the answer can grow downward. In the question
+   phase its translate is set (via --qa-shift, measured in JS) so the big
+   question sits centered; on reveal it animates to 0 while the font shrinks,
+   which reads as the question sliding small and up. The answer reserves its
+   space the whole time (only its opacity changes), so the deck never jumps. */
+.qa-inner {
+  align-self: start;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 46rem;
+  transform: translateY(var(--qa-shift, 0px));
+  transition: none;                    /* enabled once the first shift is set */
+}
+.qa-deck.is-ready .qa-inner {
+  transition: transform .45s cubic-bezier(.4, 0, .2, 1);
+}
+/* Revealed slides keep using --qa-shift, but it is set (in JS) to center the
+   whole question+answer block, so the answer doesn't leave a gap above the
+   controls. */
+/* Instant reset when a slide is entered: kill transitions so it snaps back to
+   the question state (big, centered) without animating out of a previous
+   answer state. */
+.qa-slide.is-resetting .qa-inner,
+.qa-slide.is-resetting .qa-q,
+.qa-slide.is-resetting .qa-a {
+  transition: none !important;
+}
+.qa-q {
+  margin: 0;
+  max-width: 20ch;
+  font-size: clamp(1.6rem, 4.6vw, 3rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  text-align: center;
+  transition: font-size .45s cubic-bezier(.4, 0, .2, 1),
+              line-height .45s cubic-bezier(.4, 0, .2, 1);
+}
+.qa-slide.is-revealed .qa-q {
+  font-size: clamp(1.15rem, 2.8vw, 1.6rem);
+  line-height: 1.25;
+}
+/* Measurement only: snap the question to its revealed size (no transition) so
+   the answer-phase height can be read accurately. */
+.qa-slide.qa-measure .qa-q {
+  font-size: clamp(1.15rem, 2.8vw, 1.6rem);
+  line-height: 1.25;
+  transition: none !important;
+}
+.qa-a {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--text-lg);
+  line-height: 1.6;
+  color: var(--color-text-muted);
+  text-align: center;
+  opacity: 0;
+  transition: opacity .35s ease;
+}
+.qa-slide.is-revealed .qa-a {
+  opacity: 1;
+  transition: opacity .4s ease .45s;   /* fades in once the question has landed */
+}
+/* Bulleted answer: the list itself doesn't fade (opacity 1 as soon as the
+   answer phase starts); each bullet fades in on its own staggered delay. */
+.qa-slide.is-revealed .qa-a--bullets {
+  opacity: 1;
+  transition: none;
+}
+.qa-bullets {
+  list-style: disc;
+  margin: 0;
+  padding-left: 1.3em;
+  text-align: left;
+}
+.qa-bullets li {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.qa-bullets li + li {
+  margin-top: var(--space-2);
+}
+.qa-slide.is-revealed .qa-bullets li {
+  animation: qa-line-in .4s ease forwards;
+}
+.qa-slide.is-revealed .qa-bullets li:nth-child(1) { animation-delay: .5s; }
+.qa-slide.is-revealed .qa-bullets li:nth-child(2) { animation-delay: .7s; }
+.qa-slide.is-revealed .qa-bullets li:nth-child(3) { animation-delay: .9s; }
+.qa-slide.is-revealed .qa-bullets li:nth-child(4) { animation-delay: 1.1s; }
+@keyframes qa-line-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.qa-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+.qa-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, opacity .15s ease;
+}
+.qa-arrow svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.qa-arrow:hover {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+.qa-arrow:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.qa-arrow:disabled {
+  opacity: .4;
+  cursor: default;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-disabled);
+}
+.qa-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qa-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-bg-subtle);
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.qa-dot:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.qa-dot.is-active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.qa-dot:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

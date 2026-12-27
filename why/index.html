@@ -10,7 +10,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yourquerylanguage.com/why/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/styles.css?v=20261214">
+  <link rel="stylesheet" href="/styles.css?v=20261226g">
   <!-- No-flash theme detection (Style Guide §10.1) -->
   <script>
     (function () {
@@ -34,94 +34,93 @@
     </header>
 
     <main id="main">
-      <div class="page-title">
+      <div class="page-title" style="text-align:center; border-bottom:0; margin-bottom:var(--space-6);">
         <h1>Why YourQL?</h1>
-        <p>Ask your data questions in plain English &mdash; without giving up control of your data, your models, or your queries.</p>
       </div>
 
-      <div class="prose">
-        <h2>The gap YourQL fills</h2>
-        <p>
-          Most questions about your data are simple: <em>How many orders shipped last month?
-          Which rep is behind? What changed since last quarter?</em> But the tools for answering
-          them split into two camps &mdash; each with a cost.
-        </p>
-        <p>
-          Either you write SQL yourself (and remember the schema, the joins, and the dialect),
-          or you hand your questions &mdash; and your data &mdash; to a hosted AI product.
-          YourQL takes a different position: <strong>the app runs on your machine, the model is
-          the one you choose, and every answer is backed by a query you can see.</strong>
-        </p>
-      </div>
-
-      <section class="section" aria-labelledby="reasons-heading">
-        <h2 id="reasons-heading">Six reasons</h2>
-        <div class="why-grid">
-          <div class="why-item">
-            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></div>
-            <h3>Ask in plain English</h3>
-            <p>Type the question the way you'd ask a colleague. YourQL gathers the relevant schema, sends it with your question to your model, and turns the answer into SQL.</p>
+      <section class="section" aria-label="Common questions">
+        <div class="qa-deck" data-qa-deck>
+          <div class="qa-slide is-current" data-qa-slide>
+            <div class="qa-inner">
+              <p class="qa-q">What is a data harness?</p>
+              <p class="qa-a">A data harness is an application that gives models the tools and ability to interact with data on a user's behalf.</p>
+            </div>
           </div>
-          <div class="why-item">
-            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg></div>
-            <h3>Real SQL, not a black box</h3>
-            <p>You see the exact query behind every answer. Nothing is hidden in a proprietary engine &mdash; the SQL is right there, and you can judge it (or reuse it) yourself.</p>
+          <div class="qa-slide" data-qa-slide>
+            <div class="qa-inner">
+              <p class="qa-q">Are other data harnesses local?</p>
+              <p class="qa-a">Some are. Most aren't.</p>
+            </div>
           </div>
-          <div class="why-item">
-            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div>
-            <h3>Local first</h3>
-            <p>No account, no server, no telemetry. YourQL runs entirely on your machine, and your conversations, connections, and API keys stay in a local database.</p>
+          <div class="qa-slide" data-qa-slide>
+            <div class="qa-inner">
+              <p class="qa-q">Are other data harnesses free?</p>
+              <p class="qa-a">Some are. Most aren't.</p>
+            </div>
           </div>
-          <div class="why-item">
-            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
-            <h3>Read-only by construction</h3>
-            <p>Only <code>SELECT</code> statements run against your data sources. Write operations are unconditionally forbidden by the app itself &mdash; it doesn't rely on your database role.</p>
+          <div class="qa-slide" data-qa-slide>
+            <div class="qa-inner">
+              <p class="qa-q">Are other data harnesses locked to specific models?</p>
+              <p class="qa-a">Some are. Some aren't.</p>
+            </div>
           </div>
-          <div class="why-item">
-            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></div>
-            <h3>Bring your own model</h3>
-            <p>OpenAI, Anthropic, Ollama, OpenRouter, or any OpenAI-compatible endpoint &mdash; including local models, so nothing has to leave your environment at all.</p>
+          <div class="qa-slide" data-qa-slide>
+            <div class="qa-inner">
+              <p class="qa-q">Are other data harnesses easy to use?</p>
+              <p class="qa-a">Some are. Most aren't.</p>
+            </div>
           </div>
-          <div class="why-item">
-            <div class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></div>
-            <h3>Free and open source</h3>
-            <p>YourQL is open source. No subscription, no seat limits, no lock-in &mdash; and the source is there for anyone who wants to verify how it works.</p>
+          <div class="qa-slide" data-qa-slide>
+            <div class="qa-inner">
+              <p class="qa-q">Why YourQL?</p>
+              <div class="qa-a qa-a--bullets">
+                <ul class="qa-bullets">
+                  <li>It's local</li>
+                  <li>It's free</li>
+                  <li>It uses nearly any model</li>
+                  <li>It's easy to use</li>
+                </ul>
+              </div>
+            </div>
           </div>
+        </div>
+        <div class="qa-controls">
+          <button class="qa-arrow" data-qa-prev type="button" aria-label="Previous slide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          </button>
+          <span class="qa-dots" data-qa-dots aria-label="Slides"></span>
+          <button class="qa-arrow" data-qa-next type="button" aria-label="Next slide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </button>
         </div>
       </section>
 
-      <section class="section" aria-labelledby="compare-heading">
-        <h2 id="compare-heading">How it compares</h2>
+      <section class="section" aria-label="More detail on each question">
         <div class="cards">
-          <div class="card">
-            <h3>vs. writing SQL by hand</h3>
-            <p>You don't need to remember table names, join paths, or date functions. Ask in English, get the query and the answer &mdash; and keep your SQL skills for the hard 10%.</p>
-          </div>
-          <div class="card">
-            <h3>vs. pasting schemas into a chatbot</h3>
-            <p>A general chatbot doesn't know your schema, can't run the query, and can't retry when it fails. YourQL does all three, locally, with your credentials never pasted into a web window.</p>
-          </div>
-          <div class="card">
-            <h3>vs. hosted AI analytics products</h3>
-            <p>Those tools want your data in their cloud. YourQL keeps the app, the storage, and (if you choose) the model on your side of the network &mdash; you decide exactly what leaves.</p>
-          </div>
-          <div class="card">
-            <h3>vs. heavyweight BI suites</h3>
-            <p>No server to stand up, no licenses to manage, no modeling layer to define before your first question. Install it, connect a database, and ask.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" aria-labelledby="honest-heading">
-        <h2 id="honest-heading">What it isn't (yet)</h2>
-        <div class="prose">
-          <p>
-            YourQL is in <strong>alpha</strong>. Some connectors beyond MySQL, MariaDB, SQLite,
-            CSV, and Excel are works in progress, and dashboards are still growing. If that
-            sounds acceptable in exchange for a local, read-only, bring-your-own-model tool
-            with no lock-in, it may be exactly what you're looking for &mdash; and issues and
-            PRs are welcome on GitHub.
-          </p>
+          <article class="card">
+            <h3>What is a data harness?</h3>
+            <p>A data harness sits between a model and your data. It shows the model your schema and gives it tools to run queries and explore data.</p>
+          </article>
+          <article class="card">
+            <h3>Are other data harnesses local?</h3>
+            <p>Most hosted ones run in a vendor's cloud, so your schema and data leave your network. YourQL runs on your machine, and requests only go to the endpoints you set up.</p>
+          </article>
+          <article class="card">
+            <h3>Are other data harnesses free?</h3>
+            <p>Commercial tools charge one way or another, often bundling you into a platform full of features you don't need. YourQL itself is free and open source&mdash;you only pay your model or database provider, if you pay anything at all.</p>
+          </article>
+          <article class="card">
+            <h3>Are other data harnesses locked to specific models?</h3>
+            <p>Some tie you to a single hosted model. YourQL doesn't: hook it up to OpenAI, Anthropic, OpenRouter, Ollama, or any OpenAI-compatible endpoint, including local ones.</p>
+          </article>
+          <article class="card">
+            <h3>Are other data harnesses easy to use?</h3>
+            <p>Many free options are MCP servers, CLI tools, or plugins for other apps. Others need a cloud account just to get started.</p>
+          </article>
+          <article class="card">
+            <h3>Why YourQL?</h3>
+            <p>YourQL is local, free and open source, model-agnostic, and built to be simple.</p>
+          </article>
         </div>
       </section>
 
@@ -193,6 +192,218 @@
       }
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
         if (!localStorage.getItem('theme')) { applyTheme(e.matches ? 'dark' : 'light'); }
+      });
+    })();
+  </script>
+
+  <!-- Q&A slideshow: each slide opens with a big centered question that
+       slides small and up (font-size + translate) to the top, after which the
+       answer fades in. Slides swap strictly one-at-a-time: the outgoing slide
+       fades fully out before the incoming one fades in. -->
+  <script>
+    (function () {
+      var deck = document.querySelector('[data-qa-deck]');
+      if (!deck) { return; }
+      var slides = Array.prototype.slice.call(deck.querySelectorAll('[data-qa-slide]'));
+      if (!slides.length) { return; }
+      var prevBtn = document.querySelector('[data-qa-prev]');
+      var nextBtn = document.querySelector('[data-qa-next]');
+      var dotsWrap = document.querySelector('[data-qa-dots]');
+      var reduce = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var HOLD_MS = 1500;    // how long the big question sits before its answer appears
+      var FADE_MS = reduce ? 0 : 300;  // must match the .qa-slide opacity transition
+      var current = 0;
+      var revealed = false;
+      var timer = null;
+      var busy = false;
+      var inView = false;        // is the whole deck within the viewport?
+
+      function hasAnswer(slide) {
+        return !!slide.querySelector('.qa-a');
+      }
+      function clearTimer() {
+        if (timer !== null) { window.clearTimeout(timer); timer = null; }
+      }
+      // Push the question column down so the big question sits centered in the
+      // slide (slides stretch to the deck's height). Only meaningful while the
+      // slide is in its question phase, so measure then.
+      function applyShift(slide) {
+        var q = slide && slide.querySelector('.qa-q');
+        if (!q) { return; }
+        var h = slide.clientHeight;
+        var qh = q.offsetHeight;
+        if (h > 0 && qh > 0) {
+          slide.style.setProperty('--qa-shift', Math.max(0, (h - qh) / 2) + 'px');
+        }
+      }
+      // Each slide's inner height in its question phase (the tallest state, since
+      // the answer space is always reserved). Used to pin the deck height so it
+      // never shrinks — and the controls never jump — when a slide reveals.
+      var bigInner = [];
+      function measureBig(i) {
+        var s = slides[i];
+        if (!s || s.classList.contains('is-revealed')) { return; }
+        var inner = s.querySelector('.qa-inner');
+        var h = inner ? inner.offsetHeight : 0;
+        if (h > 0) { bigInner[i] = h; }
+      }
+      // Answer-phase inner height per slide (question at its revealed size). The
+      // small size is applied only long enough to read the height, then reverted
+      // with transitions suppressed, so the live question never pre-shrinks (which
+      // would make the reveal snap instead of animate).
+      var ansInner = [];
+      function measureAnswerInner(i) {
+        var s = slides[i];
+        if (!s) { return; }
+        var q = s.querySelector('.qa-q');
+        var inner = s.querySelector('.qa-inner');
+        if (!q || !inner) { return; }
+        s.classList.add('qa-measure');
+        var h = inner.offsetHeight;
+        s.classList.remove('qa-measure');
+        q.style.transition = 'none';
+        void q.offsetWidth;                      // commit the restored (big) size
+        q.style.transition = '';
+        if (h > 0) { ansInner[i] = h; }
+      }
+      function syncDeckHeight() {
+        var max = 0;
+        for (var i = 0; i < bigInner.length; i++) {
+          if (bigInner[i] > max) { max = bigInner[i]; }
+        }
+        if (max > 0) { deck.style.minHeight = max + 'px'; }
+      }
+      function applyAllShifts() {
+        slides.forEach(function (s, i) {
+          if (!s.classList.contains('is-revealed')) { measureBig(i); }
+        });
+        slides.forEach(function (s, i) { measureAnswerInner(i); });
+        syncDeckHeight();
+        slides.forEach(function (s, i) {
+          if (s.classList.contains('is-revealed')) { applyShiftAnswer(i); }
+          else { applyShift(s); }
+        });
+      }
+      // Center the whole question+answer block in the deck (rather than pinning
+      // it to the top), so the answer leaves no large gap above the controls.
+      // Uses the pre-measured answer-phase height so the reveal never touches
+      // (and thus pre-shrinks) the live question.
+      function applyShiftAnswer(i) {
+        var s = slides[i];
+        if (!s) { return; }
+        if (ansInner[i] == null) { measureAnswerInner(i); }
+        var h = s.clientHeight;
+        var ih = ansInner[i];
+        if (h > 0 && ih > 0) {
+          s.style.setProperty('--qa-shift', Math.max(0, (h - ih) / 2) + 'px');
+        }
+      }
+      function reveal() {
+        revealed = true;
+        applyShiftAnswer(current);
+        slides[current].classList.add('is-revealed');
+      }
+      // Start the question -> answer timer for the current slide — but only once
+      // the whole deck is in view, so the first slide doesn't reveal itself
+      // before the reader has scrolled to it.
+      function armReveal() {
+        clearTimer();
+        if (revealed || !hasAnswer(slides[current])) { return; }
+        if (!inView) { return; }   // wait until the deck is on screen
+        timer = window.setTimeout(reveal, HOLD_MS);
+      }
+
+      // Build one dot per slide.
+      var dots = slides.map(function (_, i) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'qa-dot';
+        b.setAttribute('aria-label', 'Show slide ' + (i + 1) + ' of ' + slides.length);
+        b.addEventListener('click', function () { go(i); });
+        if (dotsWrap) { dotsWrap.appendChild(b); }
+        return b;
+      });
+
+      function updateControls() {
+        dots.forEach(function (d, k) {
+          var on = k === current;
+          d.classList.toggle('is-active', on);
+          d.setAttribute('aria-current', on ? 'true' : 'false');
+        });
+        if (prevBtn) { prevBtn.disabled = current === 0; }
+        if (nextBtn) { nextBtn.disabled = false; }
+      }
+
+      // Swap one slide for another: fade the outgoing fully out, then fade the
+      // incoming in. No overlap, so the deck never flashes two slides at once.
+      function go(i) {
+        if (busy) { return; }
+        i = (i + slides.length) % slides.length;
+        if (i === current) { return; }
+        busy = true;
+        clearTimer();
+        var out = slides[current];
+        var inc = slides[i];
+        out.classList.remove('is-current');      // fades to 0, then hidden
+        window.setTimeout(function () {
+          current = i;
+          revealed = false;
+          // Snap the incoming slide back to a clean question state with no
+          // animation, so it never morphs out of a previous answer state.
+          inc.classList.add('is-resetting');
+          inc.style.setProperty('--qa-shift', '0px');
+          inc.classList.remove('is-revealed');
+          measureBig(i);                          // refresh this slide's tall height
+          measureAnswerInner(i);                  // refresh its answer-phase height
+          syncDeckHeight();
+          applyShift(inc);                        // measure at the big/top size
+          void inc.offsetWidth;                   // commit the reset first
+          inc.classList.remove('is-resetting');
+          inc.classList.add('is-current');       // fades in already in question phase
+          updateControls();
+          busy = false;
+          armReveal();
+        }, FADE_MS);
+      }
+
+      if (prevBtn) { prevBtn.addEventListener('click', function () { go(current - 1); }); }
+      if (nextBtn) { nextBtn.addEventListener('click', function () { go(current + 1); }); }
+      deck.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') { go(current - 1); }
+        if (e.key === 'ArrowRight') { go(current + 1); }
+      });
+
+      // Watch the deck: arm the reveal timer only while the whole deck is on
+      // screen, and hold it when scrolled away.
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          var e = entries[entries.length - 1];
+          var nowIn = e.intersectionRatio >= 0.95;
+          if (nowIn && !inView) { inView = true; armReveal(); }
+          else if (!nowIn && inView) { inView = false; clearTimer(); }
+        }, { threshold: [0, 0.5, 0.95, 1] });
+        io.observe(deck);
+      } else {
+        inView = true;
+      }
+
+      updateControls();
+      armReveal();
+
+      // Center each question once layout + web fonts are ready, and re-measure
+      // on resize (skipping the slide that is currently showing its answer).
+      window.requestAnimationFrame(function () {
+        applyAllShifts();
+        deck.classList.add('is-ready');   // now let the transform transition run
+      });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(applyAllShifts);
+      }
+      var resizeTimer = null;
+      window.addEventListener('resize', function () {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(applyAllShifts, 150);
       });
     })();
   </script>
